@@ -9,7 +9,7 @@
 
     <ui:define name="content">
         <p:growl id="growl" showDetail="true" />
-        <h4>Add crop growth stage.</h4>
+        <h4>Add to first crop growth stage.</h4>
         <f:metadata>  
             <f:viewParam name="harvestId" value="#{addGrowthStage.harvestId}"></f:viewParam>
             <f:viewParam name="cropId" value="#{addGrowthStage.cropId}"></f:viewParam>
@@ -63,7 +63,7 @@
                     <div class="ui-g-12 ui-md-6 ui-lg-6">
                         <p:commandButton styleClass="blue-button" 
                                          value="Save"
-                                         action="#{addCropStage.saveStages()}" >                        
+                                         action="#{addGrowthStage.saveStages()}" >                        
                         </p:commandButton>
                     </div>
                     <div class="ui-g-12 ui-md-6 ui-lg-6">

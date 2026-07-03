@@ -43,12 +43,14 @@ public class MaintainBuyer implements Serializable {
         
         for (BuyerDTO buyer : buyerlist) {
             boolean deletable = true;
-            for (SalesDTO sales : salesbuyerlist) {
-                if (sales.getBuyerId().equals(buyer.getBuyerId())) {
-                     deletable =false;
-                     break;
-                }
-            }            
+            if (salesbuyerlist != null && !salesbuyerlist.isEmpty()) {
+                for (SalesDTO sales : salesbuyerlist) {
+                    if (sales.getBuyerId().equals(buyer.getBuyerId())) {
+                        deletable = false;
+                        break;
+                    }
+                }                
+            }
             buyerEditable.put(buyer.getBuyerId(), deletable);
         }
     }

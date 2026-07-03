@@ -9,12 +9,15 @@ import jakarta.faces.context.FacesContext;
 import jakarta.inject.Named;
 import jakarta.faces.view.ViewScoped;
 import java.io.Serializable;
+import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.List;
 import org.farmon.farmonclient.FarmonClient;
 import org.farmon.farmondto.CropDTO;
 import org.farmon.farmondto.CropProductDTO;
 import org.farmon.farmondto.FarmonDTO;
+import static org.farmon.farmondto.FarmonResponseCodes.DB_SEVERE;
+import static org.farmon.farmondto.FarmonResponseCodes.SUCCESS;
+import org.farmon.farmondto.GrowthStageDTO;
 import org.farmon.farmondto.HarvestDTO;
 import org.farmon.farmondto.ProductStageDTO;
 
@@ -35,17 +38,13 @@ public class AddGrowthStage implements Serializable {
     private ProductStageDTO firststage;
 //    private List<ProductStageDTO> stageEntries;    
     
-    private String selectedStageId;
+//    private String selectedStageId;
     private String count;
     private Date date = new Date();
     
     public AddGrowthStage() {
     }
     public void fillValues() {
-//        String redirectUrl = "/secured/crop/maintaingrowthstage?faces-redirect=true";
-//        FacesMessage message;
-//        FacesContext f = FacesContext.getCurrentInstance();
-//        f.getExternalContext().getFlash().setKeepMessages(true);
         
         FarmonDTO farmondto = new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
@@ -76,6 +75,66 @@ public class AddGrowthStage implements Serializable {
         farmondto.setProdstagerec(stagerec);
         farmondto = clientService.callStageForCropProdStgidService(farmondto);
         firststage = farmondto.getProdstagerec();
+    }
+    
+    public String saveStages() {
+        
+        String redirectUrl = "/secured/crop/maintaingrowthstage?faces-redirect=true";
+        
+        FacesMessage message;
+        FacesContext f = FacesContext.getCurrentInstance();
+        f.getExternalContext().getFlash().setKeepMessages(true);
+             
+        if (count == null||count.trim().isEmpty()) {
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                    "Cout to add to the first stage is mandatory.");
+            f.addMessage(null, message);
+            return redirectUrl;
+        }
+        
+        if (date == null) {
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                    "Date for addition to the first stage is mandatory.");
+            f.addMessage(null, message);
+            return redirectUrl;
+        }
+        
+        FarmonDTO farmondto= new FarmonDTO();
+        FarmonClient clientService = new FarmonClient();
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        GrowthStageDTO rectoadd = new GrowthStageDTO();
+        farmondto = clientService.callMaxGrthStgIdService(farmondto);
+        int growthstageid = Integer.parseInt(farmondto.getGrowthstagerec().getId());
+        if (growthstageid == 0) {
+            growthstageid = 1;
+        } else {
+            growthstageid = growthstageid + 1;
+        }
+        rectoadd.setId(String.valueOf(growthstageid));
+        rectoadd.setCropId(cropId);
+        rectoadd.setHarvestId(harvestId);
+        rectoadd.setProductId(cropProdId);
+        rectoadd.setProductCount(count);
+        rectoadd.setCurrentStageId("1");
+        rectoadd.setLifeCycleId(String.valueOf(growthstageid));
+        rectoadd.setUpdateDate(sdf.format(date));
+        
+        farmondto.setGrowthstagerec(rectoadd);
+        farmondto = clientService.callAddGrwothStageService(farmondto);
+        int growthaddres = farmondto.getResponses().getFarmon_ADD_RES();
+        if (growthaddres == SUCCESS) {
+            message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Success",
+                    "First growth stage is added for this lot successfully.");
+            f.addMessage(null, message);
+        } else {            
+            if (growthaddres == DB_SEVERE) {
+                message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
+                        "Failure on adding growth stage");
+                f.addMessage(null, message);
+            }
+            return redirectUrl;
+        }
+        return redirectUrl;
     }
 
     public String getHarvestId() {
@@ -134,13 +193,13 @@ public class AddGrowthStage implements Serializable {
         this.firststage = firststage;
     }
 
-    public String getSelectedStageId() {
-        return selectedStageId;
-    }
-
-    public void setSelectedStageId(String selectedStageId) {
-        this.selectedStageId = selectedStageId;
-    }
+//    public String getSelectedStageId() {
+//        return selectedStageId;
+//    }
+//
+//    public void setSelectedStageId(String selectedStageId) {
+//        this.selectedStageId = selectedStageId;
+//    }
 
     public String getCount() {
         return count;

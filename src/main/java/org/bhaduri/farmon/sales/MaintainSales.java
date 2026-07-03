@@ -55,7 +55,7 @@ public class MaintainSales implements Serializable {
             farmondto.setSalesrec(salesrecord);
             farmondto = clientService.callNonzeroSalesForCropService(farmondto);
             saleslist = farmondto.getSaleslist();
-            if(!saleslist.isEmpty()){
+            if(saleslist != null && !saleslist.isEmpty()){
                 updatable = true;                
             } 
             salesUpdatable.put(crop.getCropId(), updatable);
