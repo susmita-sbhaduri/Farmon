@@ -36,16 +36,22 @@ public class InventoryStockList implements Serializable {
         FarmonClient clientService = new FarmonClient();
         farmondto = clientService.callDistinctHarInvService(farmondto);
         List<HarvestDTO> activeharvestlst = farmondto.getHarvestlist();
-        farmondto = clientService.callActiveCropLstService(farmondto);
-        List<CropDTO> crops = farmondto.getCroplist();
+//        farmondto = clientService.callActiveCropLstService(farmondto);
+//        List<CropDTO> crops = farmondto.getCroplist();
         InvDatewiseStock rec = new InvDatewiseStock();
-        for (int i = 0; i < activeharvestlst.size(); i++) {            
-            CropDTO cropforstock = new CropDTO();
+        for (int i = 0; i < activeharvestlst.size(); i++) {  
+            InventoryDTO harvestinv = new InventoryDTO();
+            harvestinv.setHarvestId(activeharvestlst.get(i).getHarvestid());
+            farmondto.setInventoryrec(harvestinv);
+            farmondto = clientService.callCropsForHarInvService(farmondto);
+            List<CropDTO> crops = farmondto.getCroplist();
+            InventoryDTO cropforstock = new InventoryDTO();
             List<CropProductDTO> cropprodlist;
             for (int ii = 0; ii < crops.size(); ii++) {
+                cropforstock.setHarvestId(activeharvestlst.get(i).getHarvestid());
                 cropforstock.setCropId(crops.get(ii).getCropId());
-                farmondto.setCroprec(crops.get(ii));
-                farmondto = clientService.callNonzeroProdForCropService(farmondto);
+                farmondto.setInventoryrec(cropforstock);
+                farmondto = clientService.callCropprodForHarCropService(farmondto);
                 cropprodlist = farmondto.getCropprodlist();
                 for (int i3 = 0; i3 < cropprodlist.size(); i3++) {
                     InventoryDTO inventoryrec = new InventoryDTO();
