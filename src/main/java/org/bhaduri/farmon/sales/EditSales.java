@@ -80,7 +80,7 @@ public class EditSales implements Serializable {
                 farmondto.setInventoryrec(inventoryrec);
                 farmondto = clientService.callSumForHarCropProdService(farmondto);
                 String qtyString = farmondto.getInventoryrec().getCurrentQty();
-
+                                
                 salesrec = new SalesDTO();
                 salesrec.setCropId(selectedCrop);
                 salesrec.setProdId(product.getProductId());

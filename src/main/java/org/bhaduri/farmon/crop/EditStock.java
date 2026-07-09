@@ -9,8 +9,10 @@ import jakarta.faces.application.FacesMessage;
 import jakarta.faces.context.FacesContext;
 import jakarta.faces.view.ViewScoped;
 import java.io.Serializable;
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import org.farmon.farmonclient.FarmonClient;
 import org.farmon.farmondto.CropDTO;
@@ -62,25 +64,36 @@ public class EditStock implements Serializable {
         cropproducts = farmondto.getCropprodlist();
         if (cropproducts != null) {
             InvDetails invdetailsrec;
+            InventoryDTO inventoryrec;
             inventories = new ArrayList<>();
             existingAmounts = new ArrayList<>();
             for (CropProductDTO product : cropproducts) {
-                invdetailsrec = new InvDetails();
-                invdetailsrec.setCropId(selectedCrop);
-                invdetailsrec.setHarvestId(harvestForCrop.getHarvestid());
-                invdetailsrec.setProductId(product.getProductId());
-                farmondto.setInvdetailsrec(invdetailsrec);
-                farmondto = clientService.callLatestInvForCropService(farmondto);
-                invdetailsrec = farmondto.getInvdetailsrec();
-                if(invdetailsrec!=null){
-                    inventories.add(invdetailsrec);
-                    existingAmounts.add(invdetailsrec.getCurrentQty());
+                inventoryrec = new InventoryDTO();
+                inventoryrec.setCropId(selectedCrop);
+                inventoryrec.setProductId(product.getProductId());
+                inventoryrec.setHarvestId(harvestForCrop.getHarvestid());
+                farmondto.setInventoryrec(inventoryrec);
+                farmondto = clientService.callSaleHarCropProdService(farmondto);
+                List<InventoryDTO> saleinv = farmondto.getInventorylist();
+                if (saleinv == null || saleinv.isEmpty()) {// atleast one sale is done for the cropprod and harvest
+                    invdetailsrec = new InvDetails();
+                    invdetailsrec.setCropId(selectedCrop);
+                    invdetailsrec.setHarvestId(harvestForCrop.getHarvestid());
+                    invdetailsrec.setProductId(product.getProductId());
+                    farmondto.setInvdetailsrec(invdetailsrec);
+                    farmondto = clientService.callLatestInvForCropService(farmondto);
+                    invdetailsrec = farmondto.getInvdetailsrec();
+                    if (invdetailsrec != null) {
+                        inventories.add(invdetailsrec);
+                        existingAmounts.add(invdetailsrec.getCurrentQty());
+                    }
                 }
+                
             }
         }
     }
     
-    public String goToEditStock() {
+    public String goToEditStock() throws ParseException {
         
         String redirectUrl = "/secured/crop/maintaincrop?faces-redirect=true";
         int sqlFlag = 0;
@@ -89,9 +102,17 @@ public class EditStock implements Serializable {
         f.getExternalContext().getFlash().setKeepMessages(true);
         FarmonDTO farmondto= new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
-        InventoryDTO inventoryrec; 
-        CropProductDTO cropprodrec;
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        CropDTO croprec = new CropDTO();
+        croprec.setCropId(selectedCrop);
+        farmondto.setCroprec(croprec);
+        farmondto = clientService.callCropRecService(farmondto);
+        croprec = farmondto.getCroprec();
+        String cropadddate = croprec.getStartDate();
+        Date cropsdate = sdf.parse(cropadddate);
+        
+        InventoryDTO inventoryrec; 
+        CropProductDTO cropprodrec;        
         int inveditres;
         int invrec = 0;
         String oldAmount;
@@ -108,6 +129,13 @@ public class EditStock implements Serializable {
             if (inventory.getCurrentQty() == null || inventory.getCurrentQty().trim().isEmpty()) {
                 message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
                         "Please provide a non-zero amount.");
+                f.addMessage(null, message);
+                return redirectUrl;
+            }
+            
+            if (sdf.parse(inventory.getLastupdatedate()).before(cropsdate)) {
+                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                        "Stock taking date cannot be before the corresponding crop add date.");
                 f.addMessage(null, message);
                 return redirectUrl;
             }

@@ -10,6 +10,7 @@ import jakarta.inject.Named;
 import jakarta.faces.view.ViewScoped;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -129,7 +130,7 @@ public class AddStock implements Serializable {
     // had previously clicked on was just hidden!
         this.selectedProduct = null;
     }
-    public String goToAddStock() {
+    public String goToAddStock() throws ParseException {
         
         String redirectUrl = "/secured/crop/maintaincrop?faces-redirect=true";
         int sqlFlag = 0;
@@ -160,6 +161,20 @@ public class AddStock implements Serializable {
         FarmonDTO farmondto= new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        CropDTO croprec = new CropDTO();
+        croprec.setCropId(selectedCrop);
+        farmondto.setCroprec(croprec);
+        farmondto = clientService.callCropRecService(farmondto);
+        croprec = farmondto.getCroprec();
+        String cropadddate = croprec.getStartDate();
+        Date cropsdate = sdf.parse(cropadddate);
+        if (sdate.before(cropsdate)) {
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                    "Stock taking date cannot be before the corresponding crop add date.");
+            f.addMessage(null, message);
+            return redirectUrl;
+        }
+        
         InventoryDTO inventoryrec = new InventoryDTO();
         farmondto = clientService.callMaxInvIdService(farmondto);
         int invid = Integer.parseInt(farmondto.getInventoryrec().getInventoryId());

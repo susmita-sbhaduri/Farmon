@@ -10,6 +10,7 @@ import jakarta.inject.Named;
 import jakarta.faces.view.ViewScoped;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -25,6 +26,7 @@ import static org.farmon.farmondto.FarmonResponseCodes.DB_NON_EXISTING;
 import static org.farmon.farmondto.FarmonResponseCodes.DB_SEVERE;
 import static org.farmon.farmondto.FarmonResponseCodes.SUCCESS;
 import org.farmon.farmondto.HarvestDTO;
+import org.farmon.farmondto.InvDetails;
 import org.farmon.farmondto.InventoryDTO;
 import org.farmon.farmondto.SalesDTO;
 import org.primefaces.event.SelectEvent;
@@ -144,7 +146,7 @@ public class AddSales implements Serializable {
         //buyerlist is already populated as it's global variable
     }
     
-    public String goToAddSales() {
+    public String goToAddSales() throws ParseException {
         
         String redirectUrl = "/secured/sales/maintainsales?faces-redirect=true";
         int sqlFlag = 0;
@@ -197,6 +199,36 @@ public class AddSales implements Serializable {
         FarmonDTO farmondto= new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        CropDTO croprec = new CropDTO();
+        croprec.setCropId(selectedCrop);
+        farmondto.setCroprec(croprec);
+        farmondto = clientService.callCropRecService(farmondto);
+        croprec = farmondto.getCroprec();
+        String cropadddate = croprec.getStartDate();
+        Date cropsdate = sdf.parse(cropadddate);
+        if (sdate.before(cropsdate)) {
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                    "Sales date cannot be before the corresponding crop add date.");
+            f.addMessage(null, message);
+            return redirectUrl;
+        }
+        InvDetails invrec = new InvDetails();
+        invrec.setCropId(selectedCrop);
+        invrec.setHarvestId(selectedHarvest);
+        invrec.setProductId(selectedProduct.getProdId());
+        farmondto.setInvdetailsrec(invrec);        
+        farmondto = clientService.callFirstInvForCropService(farmondto);
+        invrec = farmondto.getInvdetailsrec();
+        String firstinvdtstr = invrec.getLastupdatedate();
+        Date firstinvdt = sdf.parse(firstinvdtstr);
+        if (sdate.before(firstinvdt)) {
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                    "Sales date cannot be before the corresponding stock add date.");
+            f.addMessage(null, message);
+            return redirectUrl;
+        }
+        
+        
         InventoryDTO inventoryrec = new InventoryDTO();
         farmondto = clientService.callMaxInvIdService(farmondto);
         int invid = Integer.parseInt(farmondto.getInventoryrec().getInventoryId());
