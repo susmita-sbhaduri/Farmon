@@ -10,8 +10,10 @@ import jakarta.inject.Named;
 import jakarta.faces.view.ViewScoped;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import org.farmon.farmonclient.FarmonClient;
 import org.farmon.farmondto.BuyerDTO;
@@ -21,6 +23,7 @@ import org.farmon.farmondto.ExpenseDTO;
 import org.farmon.farmondto.FarmonDTO;
 import static org.farmon.farmondto.FarmonResponseCodes.SUCCESS;
 import org.farmon.farmondto.HarvestDTO;
+import org.farmon.farmondto.InvDetails;
 import org.farmon.farmondto.InventoryDTO;
 import org.farmon.farmondto.SalesDTO;
 
@@ -102,8 +105,8 @@ public class EditSales implements Serializable {
         buyerlist = farmondto.getBuyerlist();
     }
     
-    public String goToEditSales() {
-        String redirectUrl = "/secured/sales/maintainsales?faces-redirect=true";       
+    public String goToEditSales() throws ParseException {
+        String redirectUrl = "/secured/sales/editsales?faces-redirect=true&selectedCrop="+ selectedCrop;       
         FacesMessage message;
         FacesContext f = FacesContext.getCurrentInstance();
         f.getExternalContext().getFlash().setKeepMessages(true);
@@ -144,6 +147,36 @@ public class EditSales implements Serializable {
             if (salesrec.getBuyerId() == null || salesrec.getPriceperUnit().trim().isEmpty()) {
                 message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
                         "A buyer must be selected.");
+                f.addMessage(null, message);
+                return redirectUrl;
+            }
+            
+            CropDTO croprec = new CropDTO();
+            croprec.setCropId(salesrec.getCropId());
+            farmondto.setCroprec(croprec);
+            farmondto = clientService.callCropRecService(farmondto);
+            croprec = farmondto.getCroprec();
+            String cropadddate = croprec.getStartDate();
+            Date cropsdate = sdf.parse(cropadddate);
+            if (sdf.parse(salesrec.getSalesDate()).before(cropsdate)) {
+                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                        "Sales date cannot be before the corresponding crop add date.");
+                f.addMessage(null, message);
+                return redirectUrl;
+            }
+            
+            InvDetails invdetailsrec = new InvDetails();
+            invdetailsrec.setCropId(salesrec.getCropId());
+            invdetailsrec.setHarvestId(salesrec.getHarvestId());
+            invdetailsrec.setProductId(salesrec.getProdId());
+            farmondto.setInvdetailsrec(invdetailsrec);
+            farmondto = clientService.callFirstInvForCropService(farmondto);
+            invdetailsrec = farmondto.getInvdetailsrec();
+            String firstinvdtstr = invdetailsrec.getLastupdatedate();
+            Date firstinvdt = sdf.parse(firstinvdtstr);
+            if (sdf.parse(salesrec.getSalesDate()).before(firstinvdt)) {
+                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                        "Sales date cannot be before the corresponding stock add date.");
                 f.addMessage(null, message);
                 return redirectUrl;
             }

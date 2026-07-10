@@ -148,7 +148,7 @@ public class AddSales implements Serializable {
     
     public String goToAddSales() throws ParseException {
         
-        String redirectUrl = "/secured/sales/maintainsales?faces-redirect=true";
+        String redirectUrl = "/secured/sales/addsales?faces-redirect=true&selectedCrop="+ selectedCrop;
         int sqlFlag = 0;
         FacesMessage message;
         FacesContext f = FacesContext.getCurrentInstance();

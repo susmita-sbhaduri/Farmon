@@ -63,13 +63,14 @@
                     <div class="ui-g-12 ui-md-6 ui-lg-6">
                         <p:commandButton styleClass="blue-button" 
                                          value="Save"
-                                         actionListener="#{editStock.goToEditStock}"
-                                         update="@form growl" >                        
+                                         action="#{editStock.goToEditStock}"
+                                         process="@form"
+                                         update="growl" >                        
                         </p:commandButton>
                     </div>
                     
                     <div class="ui-g-12 ui-md-6 ui-lg-3">
-                        <p:button icon="pi pi-times" value="Cancel" outcome="/secured/crop/maintaincrop" />
+                        <p:button icon="pi pi-times" value="Done" outcome="/secured/crop/maintaincrop" />
                     </div>
                 </div>
                 

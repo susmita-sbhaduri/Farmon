@@ -86,8 +86,9 @@
                     <div class="ui-g-12 ui-md-6 ui-lg-6">
                         <p:commandButton styleClass="blue-button" 
                                          value="Save"
-                                         actionListener="#{editSales.goToEditSales}"
-                                         update="@form growl" >                        
+                                         action="#{editSales.goToEditSales}"
+                                         process="@form"
+                                         update="growl" >                        
                         </p:commandButton>
                     </div>
                     

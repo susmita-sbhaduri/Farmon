@@ -95,7 +95,7 @@ public class EditStock implements Serializable {
     
     public String goToEditStock() throws ParseException {
         
-        String redirectUrl = "/secured/crop/maintaincrop?faces-redirect=true";
+        String redirectUrl = "/secured/crop/editstock?faces-redirect=true&selectedCrop="+ selectedCrop;
         int sqlFlag = 0;
         FacesMessage message;
         FacesContext f = FacesContext.getCurrentInstance();
@@ -171,9 +171,12 @@ public class EditStock implements Serializable {
             message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Success",
                     "Last Stock updated in inventory successfully.");
             f.addMessage(null, message);
-        }
-        return redirectUrl;
+//            this.fillValues();
+//            return "/secured/crop/editstock?faces-redirect=true&selectedCrop="+ selectedCrop;
+        } 
+//        else return null;
         
+        return redirectUrl;
     }
     
     public String getSelectedCrop() {
