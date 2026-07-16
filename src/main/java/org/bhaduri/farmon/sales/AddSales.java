@@ -226,8 +226,25 @@ public class AddSales implements Serializable {
                     "Sales date cannot be before the corresponding stock add date.");
             f.addMessage(null, message);
             return redirectUrl;
-        }
+        }        
         
+        InventoryDTO invstockrec = new InventoryDTO();
+        invstockrec.setCropId(selectedCrop);
+        invstockrec.setHarvestId(selectedHarvest);
+        invstockrec.setProductId(selectedProduct.getProdId());
+        invstockrec.setLastupdatedate(sdf.format(sdate));
+        farmondto.setInventoryrec(invstockrec);
+        farmondto = clientService.callStockInvBefSaleProdService(farmondto);
+        invstockrec = farmondto.getInventoryrec();
+        BigDecimal stockInput = new BigDecimal(selectedProduct.getQuantitySold());
+        BigDecimal stockBeforeSdt = new BigDecimal(invstockrec.getCurrentQty());
+        if (stockInput.compareTo(stockBeforeSdt) > 0) {
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                    "Quantity sold cannot be more than the current inventory "
+                            + "quantity as of input sales date.");
+            f.addMessage(null, message);
+            return redirectUrl;
+        }
         
         InventoryDTO inventoryrec = new InventoryDTO();
         farmondto = clientService.callMaxInvIdService(farmondto);

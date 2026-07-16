@@ -136,7 +136,13 @@ public class EditSales implements Serializable {
                 f.addMessage(null, message);
                 return redirectUrl;
             }
-
+            double qtyValue = Double.parseDouble(salesrec.getQuantitySold().trim());
+            if (qtyValue <= 0) {
+                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                        "Quantity sold must be greater than zero.");
+                f.addMessage(null, message);
+                return redirectUrl;
+            }
             if (salesrec.getPriceperUnit() == null || salesrec.getPriceperUnit().trim().isEmpty()) {
                 message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
                         "Price per unit cannot be zero.");
@@ -147,6 +153,24 @@ public class EditSales implements Serializable {
             if (salesrec.getBuyerId() == null || salesrec.getPriceperUnit().trim().isEmpty()) {
                 message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
                         "A buyer must be selected.");
+                f.addMessage(null, message);
+                return redirectUrl;
+            }
+            
+            invrec = new InventoryDTO();
+            invrec.setCropId(salesrec.getCropId());
+            invrec.setHarvestId(salesrec.getHarvestId());
+            invrec.setProductId(salesrec.getProdId());
+            farmondto.setInventoryrec(invrec);
+            farmondto = clientService.callSumForHarCropProdService(farmondto);
+            String qtyString = farmondto.getInventoryrec().getCurrentQty();
+            BigDecimal qty = new BigDecimal(qtyString.trim());
+            BigDecimal qtySold = new BigDecimal(salesrec.getQuantitySold().trim());
+            BigDecimal oldQty = new BigDecimal(oldAmount.trim());
+            BigDecimal totalOldQty = oldQty.add(qty);
+            if (qtySold.compareTo(totalOldQty)>0) {
+                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                        "Quantity sold cannot be more than the amount in the stock.");
                 f.addMessage(null, message);
                 return redirectUrl;
             }
@@ -181,23 +205,25 @@ public class EditSales implements Serializable {
                 return redirectUrl;
             }
 
-            invrec = new InventoryDTO();
-            invrec.setCropId(salesrec.getCropId());
-            invrec.setHarvestId(salesrec.getHarvestId());
-            invrec.setProductId(salesrec.getProdId());
-            farmondto.setInventoryrec(invrec);
-            farmondto = clientService.callSumForHarCropProdService(farmondto);
-            String qtyString = farmondto.getInventoryrec().getCurrentQty();
-            BigDecimal qty = new BigDecimal(qtyString.trim());
-            BigDecimal qtySold = new BigDecimal(salesrec.getQuantitySold().trim());
-            BigDecimal oldQty = new BigDecimal(oldAmount.trim());
-            BigDecimal totalOldQty = oldQty.add(qty);
-            if (qtySold.compareTo(totalOldQty)>0) {
+            InventoryDTO invstockrec = new InventoryDTO();
+            invstockrec.setCropId(salesrec.getCropId());
+            invstockrec.setHarvestId(salesrec.getHarvestId());
+            invstockrec.setProductId(salesrec.getProdId());
+            invstockrec.setLastupdatedate(salesrec.getSalesDate());
+            farmondto.setInventoryrec(invstockrec);
+            farmondto = clientService.callStockInvBefSaleProdService(farmondto);
+            invstockrec = farmondto.getInventoryrec();
+            BigDecimal stockInput = new BigDecimal(salesrec.getQuantitySold());
+            BigDecimal stockBeforeSdt = new BigDecimal(invstockrec.getCurrentQty());
+            if (stockInput.compareTo(stockBeforeSdt) > 0) {
                 message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
-                        "Quantity sold cannot be more than the amount in the stock.");
+                        "Quantity sold cannot be more than the current inventory "
+                        + "quantity as of input sales date.");
                 f.addMessage(null, message);
                 return redirectUrl;
             }
+
+            
             
             invrec.setLastupdatedate(oldUpdDate);
             farmondto.setInventoryrec(invrec);
