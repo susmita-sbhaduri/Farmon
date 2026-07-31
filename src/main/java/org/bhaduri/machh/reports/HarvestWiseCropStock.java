@@ -17,7 +17,7 @@ import org.farmon.farmondto.FarmonDTO;
 import org.farmon.farmondto.HarvestDTO;
 import org.farmon.farmondto.HarvestStockDTO;
 import org.farmon.farmondto.InventoryDTO;
-
+import java.util.stream.Collectors;
 /**
  *
  * @author sb
@@ -25,7 +25,13 @@ import org.farmon.farmondto.InventoryDTO;
 @Named(value = "harvestWiseCropStock")
 @ViewScoped
 public class HarvestWiseCropStock implements Serializable {
+
     List<HarvestStockDTO> harveststocks;
+    private List<HarvestStockDTO> filteredHarveststocks; // PrimeFaces filter target
+
+    private List<String> harvestOptions;
+    private List<String> cropOptions;
+    private List<String> productOptions;
     /**
      * Creates a new instance of HarvestWiseCropStock
      */
@@ -79,13 +85,41 @@ public class HarvestWiseCropStock implements Serializable {
             }
         }
         
+//        if (harveststocks != null) {
+//            // Sort by Harvest Name, THEN Crop Name, THEN Product Name
+//            harveststocks.sort(Comparator.comparing(HarvestStockDTO::getSiteName)
+//                    .thenComparing(HarvestStockDTO::getHarvestName)
+//                    .thenComparing(HarvestStockDTO::getCropName)
+//                    .thenComparing(HarvestStockDTO::getProductName));
+//        }
         if (harveststocks != null) {
-            // Sort by Harvest Name, THEN Crop Name, THEN Product Name
-            harveststocks.sort(Comparator.comparing(HarvestStockDTO::getSiteName)
-                    .thenComparing(HarvestStockDTO::getHarvestName)
-                    .thenComparing(HarvestStockDTO::getCropName)
-                    .thenComparing(HarvestStockDTO::getProductName));
-        }
+        // Sort by Harvest Name, THEN Crop Name, THEN Product Name
+        harveststocks.sort(Comparator.comparing(HarvestStockDTO::getSiteName)
+                .thenComparing(HarvestStockDTO::getHarvestName)
+                .thenComparing(HarvestStockDTO::getCropName)
+                .thenComparing(HarvestStockDTO::getProductName));
+
+        // =========================================================================
+        // ADD THIS BLOCK AT THE END: Dynamically extract dropdown options
+        // =========================================================================
+        harvestOptions = harveststocks.stream()
+            .map(s -> s.getSiteName() + "-" + s.getHarvestName())
+            .distinct()
+            .sorted()
+            .collect(Collectors.toList());
+
+        cropOptions = harveststocks.stream()
+            .map(HarvestStockDTO::getCropName)
+            .distinct()
+            .sorted()
+            .collect(Collectors.toList());
+
+        productOptions = harveststocks.stream()
+            .map(HarvestStockDTO::getProductName)
+            .distinct()
+            .sorted()
+            .collect(Collectors.toList());
+    }
     }
 
     public List<HarvestStockDTO> getHarveststocks() {
@@ -94,6 +128,38 @@ public class HarvestWiseCropStock implements Serializable {
 
     public void setHarveststocks(List<HarvestStockDTO> harveststocks) {
         this.harveststocks = harveststocks;
+    }
+
+    public List<HarvestStockDTO> getFilteredHarveststocks() {
+        return filteredHarveststocks;
+    }
+
+    public void setFilteredHarveststocks(List<HarvestStockDTO> filteredHarveststocks) {
+        this.filteredHarveststocks = filteredHarveststocks;
+    }
+
+    public List<String> getHarvestOptions() {
+        return harvestOptions;
+    }
+
+    public void setHarvestOptions(List<String> harvestOptions) {
+        this.harvestOptions = harvestOptions;
+    }
+
+    public List<String> getCropOptions() {
+        return cropOptions;
+    }
+
+    public void setCropOptions(List<String> cropOptions) {
+        this.cropOptions = cropOptions;
+    }
+
+    public List<String> getProductOptions() {
+        return productOptions;
+    }
+
+    public void setProductOptions(List<String> productOptions) {
+        this.productOptions = productOptions;
     }
     
 }

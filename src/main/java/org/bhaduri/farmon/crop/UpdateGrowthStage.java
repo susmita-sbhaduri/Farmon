@@ -7,10 +7,13 @@ package org.bhaduri.farmon.crop;
 import jakarta.inject.Named;
 import jakarta.faces.view.ViewScoped;
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
 import org.farmon.farmonclient.FarmonClient;
 import org.farmon.farmondto.CropDTO;
 import org.farmon.farmondto.CropProductDTO;
 import org.farmon.farmondto.FarmonDTO;
+import org.farmon.farmondto.GrowthStageDTO;
 import org.farmon.farmondto.HarvestDTO;
 import org.farmon.farmondto.ProductStageDTO;
 
@@ -28,12 +31,25 @@ public class UpdateGrowthStage implements Serializable {
     private String cropname;
     private String cropProdId;
     private String cropprodname;
+    
+    private List<GrowthStageDTO> growthStageLst;
     public UpdateGrowthStage() {
     }
     public void fillValues() {
         
         FarmonDTO farmondto = new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
+        
+        growthStageLst = new ArrayList<>();
+        farmondto = clientService.callGetGrwothLCIdService(farmondto);
+        List<GrowthStageDTO> growthStgLCLst = farmondto.getGrowthstagelist();
+        GrowthStageDTO lastGTrec = new GrowthStageDTO();
+        for (int i = 0; i < growthStgLCLst.size(); i++) {
+            lastGTrec.setLifeCycleId(growthStgLCLst.get(i).getLifeCycleId());
+            farmondto.setGrowthstagerec(lastGTrec);
+            farmondto = clientService.callGetLatestGrthStgLCService(farmondto);
+            growthStageLst.add(farmondto.getGrowthstagerec());
+        }
         
         harvestRecord = new HarvestDTO();
         harvestRecord.setHarvestid(harvestId);

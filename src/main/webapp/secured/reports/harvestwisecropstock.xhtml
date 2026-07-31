@@ -7,7 +7,7 @@
                 xmlns:f="jakarta.faces.core"
                 xmlns:h="jakarta.faces.html">
 
-     <ui:define name="content">
+    <ui:define name="content">
         <h4>Harvest wise stock of products of crop.</h4>
         <p:growl id="growl" showDetail="true" life="5000" sticky="false" />
 
@@ -26,20 +26,59 @@
                                         fileName="InventoryStocks"/>
                     </p:commandButton>
                 </div>
-                <p:dataTable id="invstock" var="invstock" value="#{harvestWiseCropStock.harveststocks}">                   
+                <!-- Filterable Data Table -->
+                <p:dataTable id="invstock" 
+                             widgetVar="invTable"
+                             var="invstock" 
+                             value="#{harvestWiseCropStock.harveststocks}"
+                             filteredValue="#{harvestWiseCropStock.filteredHarveststocks}"
+                             emptyMessage="No stock records found matching selected filters."
+                             style="font-size: 11px;">
 
-                    <p:column headerText="Harvest Name" >
+                    <!-- 1. Harvest Name Dropdown Filter -->
+                    <p:column headerText="Harvest Name" 
+                              filterBy="#{invstock.siteName}-#{invstock.harvestName}" 
+                              filterMatchMode="exact">
+                        <f:facet name="filter">
+                            <p:selectOneMenu onchange="PF('invTable').filter()" style="width: 100%;">
+                                <f:selectItem itemLabel="All Harvests" itemValue="#{null}" noSelectionOption="true" />
+                                <f:selectItems value="#{harvestWiseCropStock.harvestOptions}" />
+                            </p:selectOneMenu>
+                        </f:facet>
                         <h:outputText value="#{invstock.siteName}-#{invstock.harvestName}" />
                     </p:column>
-                    <p:column headerText="Crop Name">
+
+                    <!-- 2. Crop Name Dropdown Filter -->
+                    <p:column headerText="Crop Name" 
+                              filterBy="#{invstock.cropName}" 
+                              filterMatchMode="exact">
+                        <f:facet name="filter">
+                            <p:selectOneMenu onchange="PF('invTable').filter()" style="width: 100%;">
+                                <f:selectItem itemLabel="All Crops" itemValue="#{null}" noSelectionOption="true" />
+                                <f:selectItems value="#{harvestWiseCropStock.cropOptions}" />
+                            </p:selectOneMenu>
+                        </f:facet>
                         <h:outputText value="#{invstock.cropName}" />
                     </p:column>
-                    <p:column headerText="Product name">
+
+                    <!-- 3. Product Name Dropdown Filter -->
+                    <p:column headerText="Product Name" 
+                              filterBy="#{invstock.productName}" 
+                              filterMatchMode="exact">
+                        <f:facet name="filter">
+                            <p:selectOneMenu onchange="PF('invTable').filter()" style="width: 100%;">
+                                <f:selectItem itemLabel="All Products" itemValue="#{null}" noSelectionOption="true" />
+                                <f:selectItems value="#{harvestWiseCropStock.productOptions}" />
+                            </p:selectOneMenu>
+                        </f:facet>
                         <h:outputText value="#{invstock.productName}" />
                     </p:column>
+
+                    <!-- 4. Total Stock Column -->
                     <p:column headerText="Total Stock">
-                        <h:outputText value="#{invstock.stock} #{invstock.unit}" />
+                        <h:outputText value="#{invstock.stock} #{invstock.unit}" style="font-weight: bold;" />
                     </p:column>
+
                 </p:dataTable>
             </h:form>
         </div>
