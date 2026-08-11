@@ -75,7 +75,8 @@ public class EditStock implements Serializable {
                 farmondto.setInventoryrec(inventoryrec);
                 farmondto = clientService.callSaleHarCropProdService(farmondto);
                 List<InventoryDTO> saleinv = farmondto.getInventorylist();
-                if (saleinv == null || saleinv.isEmpty()) {// atleast one sale is done for the cropprod and harvest
+                if (saleinv == null || saleinv.isEmpty()) {// atleast one sale is done for the cropprod and harvest, 
+                                                           // Hence product Stock record cannot be updated
                     invdetailsrec = new InvDetails();
                     invdetailsrec.setCropId(selectedCrop);
                     invdetailsrec.setHarvestId(harvestForCrop.getHarvestid());

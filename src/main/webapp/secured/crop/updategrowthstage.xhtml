@@ -12,16 +12,13 @@
         <p:growl id="growl" showDetail="true" />
         <p:button outcome="/secured/userhome" value="Home" id="h_buttonid" icon="pi pi-home"/>
         
-        <f:metadata>  
-            <f:viewParam name="harvestId" value="#{updateGrowthStage.harvestId}"></f:viewParam>
-            <f:viewParam name="cropId" value="#{updateGrowthStage.cropId}"></f:viewParam>
-            <f:viewParam name="cropProdId" value="#{updateGrowthStage.cropProdId}"></f:viewParam>
+        <f:metadata>              
             <f:viewAction action="#{updateGrowthStage.fillValues()}" />
         </f:metadata>
         
         <div class="card">            
             <h:form id="growthstagelistgrid" style="text-align: center">                
-                <p:dataTable var="growthstage" value="#{updateGrowthStage.growthstages}" reflow="true">
+                <p:dataTable var="growthstage" value="#{updateGrowthStage.growthStageLst}" reflow="true">
                     
                     <p:column headerText="Harvest Name">
                         <h:outputText value="#{crop.cropName}" />

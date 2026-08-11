@@ -110,6 +110,25 @@ public class HrvstReport implements Serializable {
         return redirectUrl; 
     }
     
+    public String pnlDetails() {
+        FacesMessage message;
+        FacesContext f = FacesContext.getCurrentInstance();
+        f.getExternalContext().getFlash().setKeepMessages(true);
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        selectedHrvst = activeharvests.get(selectedIndexHarvest).getHarvestid();
+        if(startDt==null||endDt==null||selectedHrvst == null || selectedHrvst.trim().isEmpty()){
+            message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
+                    "All the fields are mandatory");
+            f.addMessage(null, message);
+            return "/secured/reports/harvestrpts?faces-redirect=true";
+        }
+        String startDate = sdf.format(startDt);
+        String endDate = sdf.format(endDt);
+        String redirectUrl = "/secured/reports/hrvstpnlreport?faces-redirect=true&harvestId=" + selectedHrvst 
+                + "&startDt=" + startDate + "&endDt=" + endDate;
+        return redirectUrl; 
+    }
+    
     public String getSelectedHrvst() {
         return selectedHrvst;
     }
