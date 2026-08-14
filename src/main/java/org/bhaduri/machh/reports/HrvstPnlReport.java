@@ -15,8 +15,10 @@ import java.util.List;
 import org.farmon.farmonclient.FarmonClient;
 import org.farmon.farmondto.AllExpenseReportDTO;
 import org.farmon.farmondto.FarmonDTO;
+import org.farmon.farmondto.HarvestDTO;
 import org.farmon.farmondto.LabourCropDTO;
 import org.farmon.farmondto.ResourceCropDTO;
+import org.farmon.farmondto.SalesDTO;
 
 /**
  *
@@ -47,6 +49,14 @@ public class HrvstPnlReport implements Serializable {
         
         FarmonDTO farmondto = new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
+        HarvestDTO harvestRecord = new HarvestDTO();
+        harvestRecord.setHarvestid(harvestId);
+        farmondto.setHarvestrecord(harvestRecord);
+        farmondto = clientService.callHarvestRecService(farmondto);
+        harvestRecord = farmondto.getHarvestrecord();
+        harvestName = harvestRecord.getHarvestName();
+        siteName = harvestRecord.getSiteName();
+        
         farmondto.setReportstartdt(startDt);
         farmondto.setReportenddt(endDt);
         ResourceCropDTO rescroprec = new ResourceCropDTO();
@@ -54,16 +64,10 @@ public class HrvstPnlReport implements Serializable {
         farmondto.setResourceCropDTO(rescroprec);
         farmondto = clientService.callResCropPerHarDtService(farmondto);
         
-        List<ResourceCropDTO> rescrops = farmondto.getRescroplist();
-        if (rescrops.isEmpty() || rescrops == null) {
-            message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
-                    "No applied resource found.");
-            f.addMessage(null, message);
-            return redirectUrl;
-        }    
+        List<ResourceCropDTO> rescrops = farmondto.getRescroplist();  
         rescrops.sort((Comparator.comparing(ResourceCropDTO::getApplicationDt)));
-        harvestName = rescrops.get(0).getHarvestDto().getHarvestName();
-        siteName = rescrops.get(0).getHarvestDto().getSiteName();
+        
+       
         
         AllExpenseReportDTO record = new AllExpenseReportDTO();
         float totalcost = 0;
@@ -84,12 +88,7 @@ public class HrvstPnlReport implements Serializable {
         farmondto.setLabcroprecord(labcroprec);
         farmondto = clientService.callLabCropDtlsHarDtService(farmondto);
         List<LabourCropDTO> labcrops = farmondto.getLabcroplist();
-        if (labcrops.isEmpty() || labcrops == null) {
-            message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
-                    "No applied labour details found.");
-            f.addMessage(null, message);
-            return redirectUrl;
-        } 
+        
         labcrops.sort((Comparator.comparing(LabourCropDTO::getApplicationDate)));
         for (int i = 0; i < labcrops.size(); i++) {
             record.setExpenseCategory("Labour");
@@ -100,10 +99,50 @@ public class HrvstPnlReport implements Serializable {
             totalcost = totalcost + Float.parseFloat(labcrops.get(i).getAppliedAmount());
             record = new AllExpenseReportDTO();
         }
-        record.setExpenseCategory("Total");
+        record.setExpenseCategory("Total Expense");
         record.setExpenseName("");
         record.setDate("");
         record.setCost(String.format("%.2f",totalcost));
+        pandlList.add(record);
+        
+        SalesDTO salesrec = new SalesDTO();
+        salesrec.setHarvestId(harvestId);
+        farmondto.setSalesrec(salesrec);
+        farmondto = clientService.callSalesForHarDtService(farmondto);
+        List<SalesDTO> salesrecs = farmondto.getSaleslist();
+        if ((rescrops.isEmpty() || rescrops == null)&&
+                (labcrops.isEmpty() || labcrops == null)&&
+                (salesrecs.isEmpty() || salesrecs == null)) {
+            message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
+                    "No expense and sales details found for this harvest and date range.");
+            f.addMessage(null, message);
+            return redirectUrl;
+        } 
+        
+        salesrecs.sort((Comparator.comparing(SalesDTO::getSalesDate)));              
+        record = new AllExpenseReportDTO();
+        float totalsales = 0;
+        for (int i = 0; i < salesrecs.size(); i++) {
+            record.setExpenseCategory("Sales");
+            record.setExpenseName(salesrecs.get(i).getProductname());
+            record.setDate(salesrecs.get(i).getSalesDate());
+            record.setCost(salesrecs.get(i).getTotalSales());
+            pandlList.add(record);
+            totalsales = totalsales + Float.parseFloat(salesrecs.get(i).getTotalSales());
+            record = new AllExpenseReportDTO();
+        }
+        record.setExpenseCategory("Total Sales");
+        record.setExpenseName("");
+        record.setDate("");
+        record.setCost(String.format("%.2f",totalsales));
+        pandlList.add(record);
+        
+        record = new AllExpenseReportDTO();
+        float pnl = totalcost+totalsales;
+        record.setExpenseCategory("Total Profit/Loss");
+        record.setExpenseName("");
+        record.setDate("");
+        record.setCost(String.format("%.2f",pnl));
         pandlList.add(record);
         return null;
     }
