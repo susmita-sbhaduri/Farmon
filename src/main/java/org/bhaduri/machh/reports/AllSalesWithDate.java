@@ -37,6 +37,7 @@ public class AllSalesWithDate implements Serializable {
         farmondto = clientService.callAllSalesRecordsService(farmondto);
         List<SalesDTO> allsaleslist = farmondto.getSaleslist();
         HarvestSalesDTO rec = new HarvestSalesDTO();
+        float totalcost = 0;
         for (int i = 0; i < allsaleslist.size(); i++) {
             rec.setHarvestid(allsaleslist.get(i).getHarvestId());
             rec.setHarvestName(allsaleslist.get(i).getHarvestName());
@@ -48,7 +49,10 @@ public class AllSalesWithDate implements Serializable {
             rec.setProductName(allsaleslist.get(i).getProductname());
             rec.setUnit(allsaleslist.get(i).getProdunit());
             rec.setSalesQty(allsaleslist.get(i).getQuantitySold());
+            totalcost = Float.parseFloat(allsaleslist.get(i).getQuantitySold())*
+                    Float.parseFloat(allsaleslist.get(i).getPriceperUnit());
             rec.setSalesAmtRs(allsaleslist.get(i).getPriceperUnit());
+            rec.setTotalSales(String.format("%.2f",totalcost));
             rec.setSalesDt(allsaleslist.get(i).getSalesDate());
             rec.setBuyerName(allsaleslist.get(i).getBuyerName());
             harvestsales.add(rec);

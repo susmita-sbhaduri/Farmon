@@ -102,6 +102,7 @@ public class AddStock implements Serializable {
         if (cropproducts != null) {
             CropProdWithStock rec;
             for (CropProductDTO product : cropproducts) {
+                
                 InventoryDTO inventoryrec = new InventoryDTO();
                 inventoryrec.setCropId(selectedCrop);
                 inventoryrec.setProductId(product.getProductId());
@@ -116,6 +117,7 @@ public class AddStock implements Serializable {
                         hasStock = true;
                     }
                 }
+                product.setTotalstock("");// so that Amound field does not show previously saved value
                 if (hasStock) {
                     rec = new CropProdWithStock(product,qtyString);                    
                     cropprodwithstock.add(rec);
