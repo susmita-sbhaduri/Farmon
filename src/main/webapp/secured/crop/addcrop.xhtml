@@ -23,19 +23,31 @@
                     <div class="ui-g-12 ui-md-6 ui-lg-6">
                         <h:inputText id="cropname" value="#{addCrop.cropname}" />
                     </div>
-                    <div class="ui-g-12 ui-md-6 ui-lg-6">
-                        <p:outputLabel for="harvests" value="Site-Harvest Name" />
+                    <div class="ui-g-12 ui-md-6 ui-lg-3">
+                        <p:outputLabel value="Site-Harvest Name &amp; Count" />
                     </div>
-                    <div class="ui-g-12 ui-md-6 ui-lg-6">
-                        <p:selectManyCheckbox id="harvests" value="#{addCrop.selectedHarvestIds}"
-                                              layout="responsive"
-                                              columns="3">
-                            <f:selectItems value="#{addCrop.activeHarvests}" 
-                                           var="harvest" 
-                                           itemLabel="#{harvest.siteName}-#{harvest.harvestName}" 
-                                           itemValue="#{harvest.harvestid}" />
-                            <f:converter converterId="jakarta.faces.Integer" />
-                        </p:selectManyCheckbox>
+                    <div class="ui-g-12 ui-md-6 ui-lg-9">
+                        <p:dataGrid value="#{addCrop.activeHarvests}" var="harvest" 
+                                    columns="2" layout="grid" 
+                                    styleClass="ui-noborder" style="border: none;">
+
+                            
+                            <h:panelGroup style="display:flex; align-items:center; gap:10px; margin-bottom: 5px;">
+
+                               
+                                <p:selectBooleanCheckbox itemLabel="#{harvest.siteName}-#{harvest.harvestName}" 
+                                                         value="#{addCrop.selectedHarvestsMap[harvest.harvestid]}" />
+
+                               
+                                <p:inputText placeholder="Count" 
+                                             value="#{addCrop.harvestCountsMap[harvest.harvestid]}" 
+                                             size="5">                                    
+                                    <p:keyFilter regEx="/[\d]/" /> 
+                                </p:inputText>
+
+                            </h:panelGroup>
+
+                        </p:dataGrid>
                     </div>
                     <div class="ui-g-12 ui-md-6 ui-lg-6">
                         <h:outputLabel value="Enter Products and Units" />
