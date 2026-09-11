@@ -13,6 +13,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,7 +37,7 @@ import org.farmon.farmondto.InventoryDTO;
 @ViewScoped
 public class AddCrop implements Serializable {
 
-    private List<Integer> selectedHarvestIds;
+//    private List<Integer> selectedHarvestIds;
     List<HarvestDTO> activeHarvests;
     private List<CropProductDTO> entries;
     private String cropname;
@@ -113,7 +114,10 @@ public class AddCrop implements Serializable {
         FacesMessage message = null;
         FacesContext f = FacesContext.getCurrentInstance();
         f.getExternalContext().getFlash().setKeepMessages(true);
-
+        
+//        List<HarvestDTO> selectedHarvests = new ArrayList<>();
+        Map<HarvestDTO, Integer> selectedHarvestsWithCounts = new LinkedHashMap<>();
+        int harvestselectedcount = 0;
         boolean hasSelection = false;
         boolean hasInvalidCount = false;
         if (selectedHarvestsMap != null) {
@@ -129,13 +133,15 @@ public class AddCrop implements Serializable {
                     int count = 0;
 
                     if (countStr != null && !countStr.trim().isEmpty()) {
-
                         count = Integer.parseInt(countStr.trim());
-
                     }
                     if (count <= 0) {
                         hasInvalidCount = true;
                         break;
+                    }
+                    else{
+                        harvestselectedcount = harvestselectedcount+1;
+                        selectedHarvestsWithCounts.put(harvest, count);
                     }
 
                 }
@@ -199,53 +205,76 @@ public class AddCrop implements Serializable {
             f.addMessage(null, message);
             return redirectUrl;
         }
-        if (totalcount == 0) {
-            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Count is mandatory.",
-                    "Count is mandatory.");
-            f.addMessage("count", message);
-            return redirectUrl;
-        }
+//        if (totalcount == 0) {
+//            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Count is mandatory.",
+//                    "Count is mandatory.");
+//            f.addMessage("count", message);
+//            return redirectUrl;
+//        }
         // Filter out any rows where BOTH fields are empty
         List<CropProductDTO> validEntries = entries.stream()
                 .filter(e -> (e.getProductName() != null && !e.getProductName().trim().isEmpty())
                 || (e.getUnit() != null && !e.getUnit().trim().isEmpty()))
                 .collect(Collectors.toList());
+        
+        int cropflag = 0;
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
         CropDTO croprec = new CropDTO();
-        for (HarvestDTO harvest : activeHarvests) {
+        farmondto = clientService.callMaxCropIdService(farmondto);
+        int cropid = Integer.parseInt(farmondto.getCroprec().getCropId());
+        if (cropid == 0) {
+            cropid = 1;
+        } else {
+            cropid = cropid + 1;
+        }
+        int croprecid;
+        for (Map.Entry<HarvestDTO, Integer> entry : selectedHarvestsWithCounts.entrySet()) {
+//        for (HarvestDTO harvest : selectedHarvests) {
+            HarvestDTO selectedHarvest = entry.getKey();
+            Integer finalCount = entry.getValue();
             farmondto = clientService.callMaxIdCropService(farmondto);
-            int cropid = Integer.parseInt(farmondto.getCroprec().getId());
-            if (cropid == 0) {
-                cropid = 1;
+            croprecid= Integer.parseInt(farmondto.getCroprec().getId());
+            if (croprecid == 0) {
+                croprecid = 1;
             } else {
-                cropid = cropid + 1;
+                croprecid = croprecid + 1;
             }
-            croprec.setId(String.valueOf(cropid));
+            croprec.setId(String.valueOf(croprecid));
+            croprec.setCropId(String.valueOf(cropid));
             croprec.setCropName(cropname);
-            croprec.setTotalStock(String.format("%.2f", totalcount));
+            croprec.setHarvestid(selectedHarvest.getHarvestid());
+            croprec.setHarvestName(selectedHarvest.getHarvestName());
+            croprec.setTotalStock(String.valueOf(finalCount));
 
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+            
             croprec.setStartDate(sdf.format(sdate));
             farmondto.setCroprec(croprec);
             farmondto = clientService.callAddCropService(farmondto);
             int cropaddres = farmondto.getResponses().getFarmon_ADD_RES();
+            if (cropaddres == SUCCESS){
+                cropflag = cropflag+1;
+                croprec = new CropDTO();
+            } else {
+                break;
+            }
         }
-        
-        
-        
-        
-
-        if (cropaddres == SUCCESS) {
+        if (cropflag == harvestselectedcount) {
             sqlFlag = sqlFlag + 1;
         } else {
-            if (cropaddres == DB_DUPLICATE) {
-                message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
-                        "The crop is already added, crop name =" + cropname);
-                f.addMessage(null, message);
-            }
-            if (cropaddres == DB_SEVERE) {
-                message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
-                        "Failure on adding crop");
-                f.addMessage(null, message);
+            message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
+                    "Failure on adding crop");
+            f.addMessage(null, message);  
+            
+            if (cropflag > 0) {
+                croprec.setCropId(String.valueOf(cropid));
+                farmondto.setCroprec(croprec);
+                farmondto = clientService.callDelCropCropidService(farmondto);
+                int delres = farmondto.getResponses().getFarmon_DEL_RES();
+                if (delres == DB_SEVERE) {
+                    message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                            "crop record could not be deleted");
+                    f.addMessage(null, message);
+                }
             }
             return redirectUrl;
         }
@@ -288,22 +317,26 @@ public class AddCrop implements Serializable {
             message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
                     "Failure on adding product");
             f.addMessage(null, message);
+            
+            croprec.setCropId(String.valueOf(cropid));
             farmondto.setCroprec(croprec);
-            farmondto = clientService.callDelCropService(farmondto);
+            farmondto = clientService.callDelCropCropidService(farmondto);
             int delres = farmondto.getResponses().getFarmon_DEL_RES();
             if (delres == DB_SEVERE) {
                 message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
                         "crop record could not be deleted");
                 f.addMessage(null, message);
             }
-            cropprodrec.setCropId(String.valueOf(cropid));
-            farmondto.setCropprodrec(cropprodrec);
-            farmondto = clientService.callDelCropprodCropidService(farmondto);
-            int delrescropprod = farmondto.getResponses().getFarmon_DEL_RES();
-            if (delrescropprod == DB_SEVERE) {
-                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
-                        "cropproduct record could not be deleted");
-                f.addMessage(null, message);
+            if (cropprodflag > 0) {
+                cropprodrec.setCropId(String.valueOf(cropid));
+                farmondto.setCropprodrec(cropprodrec);
+                farmondto = clientService.callDelCropprodCropidService(farmondto);
+                int delrescropprod = farmondto.getResponses().getFarmon_DEL_RES();
+                if (delrescropprod == DB_SEVERE) {
+                    message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                            "cropproduct record could not be deleted");
+                    f.addMessage(null, message);
+                }
             }
             return redirectUrl;
         }
@@ -319,8 +352,11 @@ public class AddCrop implements Serializable {
         }
         int invaddres;
         int cropprodcount;
-
-        for (Integer id : selectedHarvestIds) {
+        HarvestDTO selectedHarvest;
+        for (Map.Entry<HarvestDTO, Integer> entry : selectedHarvestsWithCounts.entrySet()) {
+//        for (HarvestDTO harvest : selectedHarvests){
+//        for (Integer id : selectedHarvestIds) {
+            selectedHarvest = entry.getKey();
             cropprodcount = 0;
             productId = 0;
             for (int i = 0; i < validEntries.size(); i++) {
@@ -328,7 +364,7 @@ public class AddCrop implements Serializable {
                 inventoryrec.setCropId(String.valueOf(cropid));
                 productId = productId + 1;
                 inventoryrec.setProductId(String.valueOf(productId));
-                inventoryrec.setHarvestId(String.valueOf(id));
+                inventoryrec.setHarvestId(String.valueOf(selectedHarvest.getHarvestid()));
                 inventoryrec.setCurrentQty("0.00");
                 inventoryrec.setLastupdatedate(sdf.format(sdate));
                 farmondto.setInventoryrec(inventoryrec);
@@ -347,14 +383,15 @@ public class AddCrop implements Serializable {
                 break;
             }
         }
-        if ((selectedHarvestIds.size() * validEntries.size()) == invflag) {
+        if ((selectedHarvestsWithCounts.size() * validEntries.size()) == invflag) {
             sqlFlag = sqlFlag + 1;
         } else {
             message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
                     "Failure on adding product in the inventory");
             f.addMessage(null, message);
+            croprec.setCropId(String.valueOf(cropid));
             farmondto.setCroprec(croprec);
-            farmondto = clientService.callDelCropService(farmondto);
+            farmondto = clientService.callDelCropCropidService(farmondto);
             int delres = farmondto.getResponses().getFarmon_DEL_RES();
             if (delres == DB_SEVERE) {
                 message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
@@ -370,15 +407,16 @@ public class AddCrop implements Serializable {
                         "cropproduct record could not be deleted");
                 f.addMessage(null, message);
             }
-
-            inventoryrec.setCropId(String.valueOf(cropid));
-            farmondto.setInventoryrec(inventoryrec);
-            farmondto = clientService.callDelInventoryForCropidService(farmondto);
-            int delresinv = farmondto.getResponses().getFarmon_DEL_RES();
-            if (delresinv == DB_SEVERE) {
-                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
-                        "inventory record could not be deleted");
-                f.addMessage(null, message);
+            if (invflag > 0) {
+                inventoryrec.setCropId(String.valueOf(cropid));
+                farmondto.setInventoryrec(inventoryrec);
+                farmondto = clientService.callDelInventoryForCropidService(farmondto);
+                int delresinv = farmondto.getResponses().getFarmon_DEL_RES();
+                if (delresinv == DB_SEVERE) {
+                    message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                            "inventory record could not be deleted");
+                    f.addMessage(null, message);
+                }
             }
             return redirectUrl;
         }
@@ -387,17 +425,10 @@ public class AddCrop implements Serializable {
                     "Crop added to inventory successfully.");
             f.addMessage(null, message);
         }
-
         return redirectUrl;
     }
 
-    public List<Integer> getSelectedHarvestIds() {
-        return selectedHarvestIds;
-    }
-
-    public void setSelectedHarvestIds(List<Integer> selectedHarvestIds) {
-        this.selectedHarvestIds = selectedHarvestIds;
-    }
+    
 
     public List<HarvestDTO> getActiveHarvests() {
         return activeHarvests;

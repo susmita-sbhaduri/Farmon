@@ -88,6 +88,10 @@ public class MaintainCrop implements Serializable {
         String redirectUrl = "/secured/crop/deletecrop?faces-redirect=true&selectedCrop="+ selectedCrop.getCropId();
         return redirectUrl;
     }
+    public String editCrop() {        
+        String redirectUrl = "/secured/crop/editcrop?faces-redirect=true&selectedCrop="+ selectedCrop.getCropId();
+        return redirectUrl;
+    }
     public CropDTO getSelectedCrop() {
         return selectedCrop;
     }
