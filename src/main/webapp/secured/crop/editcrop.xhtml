@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<!DOCTYPE composition PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="jakarta.faces.facelets"
+                template="./../../WEB-INF/template.xhtml"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:f="jakarta.faces.core"
+                xmlns:h="jakarta.faces.html">
+
+    <ui:define name="content">
+        <p:growl id="growl" showDetail="true" />
+        <h4>Edit Crop.</h4>
+        <f:metadata> 
+            <f:viewParam name="selectedCrop" value="#{editCrop.selectedCrop}"></f:viewParam>
+            <f:viewAction action="#{editCrop.fillExistingDetails()}" />
+        </f:metadata>
+
+        <div class="card">
+            <h:form id="cropaddform" style="text-align: left">
+                <div class="ui-g">
+                    <div class="ui-g-12 ui-md-6 ui-lg-6">
+                        <h:outputLabel for="cropname" value="Crop Name"/>
+                    </div>
+                    <div class="ui-g-12 ui-md-6 ui-lg-6">
+                        <h:inputText id="cropname" value="#{editCrop.cropname}" />
+                    </div>
+                    <div class="ui-g-12 ui-md-6 ui-lg-3">
+                        <p:outputLabel value="Site-Harvest Name &amp; Count" />
+                    </div>
+                    <div class="ui-g-12 ui-md-6 ui-lg-9">
+                        <p:dataGrid value="#{editCrop.activeHarvests}" var="harvest" 
+                                    columns="2" layout="grid" 
+                                    styleClass="ui-noborder" style="border: none;">
+
+                            
+                            <h:panelGroup style="display:flex; align-items:center; gap:10px; margin-bottom: 5px;">
+
+                               
+                                <p:selectBooleanCheckbox itemLabel="#{harvest.siteName}-#{harvest.harvestName}" 
+                                                         value="#{editCrop.selectedHarvestsMap[harvest.harvestid]}" 
+                                                         disabled="#{editCrop.savedHarvestIds.contains(harvest.harvestid)}"/>
+
+                               
+                                <p:inputText placeholder="Count" 
+                                             value="#{editCrop.harvestCountsMap[harvest.harvestid]}" 
+                                             size="5">                                    
+                                    <p:keyFilter regEx="/[\d]/" /> 
+                                </p:inputText>
+
+                            </h:panelGroup>
+
+                        </p:dataGrid>
+                    </div>
+                    <div class="ui-g-12 ui-md-6 ui-lg-6">
+                        <h:outputLabel value="Enter Products and Units" />
+                    </div>
+
+                    <div class="ui-g-12 ui-md-6 ui-lg-6">
+                        <p:dataTable id="producttable" value="#{editCrop.entries}" var="entry" 
+                                     rowIndexVar="rowIndex" style="font-size: 10px;">
+
+                            <p:column headerText="Product">
+                                <p:inputText value="#{entry.productName}">
+                                    <p:ajax event="change" 
+                                            listener="#{editCrop.onInputChanged(rowIndex)}" 
+                                            update="@form:producttable" />
+                                </p:inputText> 
+                            </p:column>
+
+                            <p:column headerText="Unit">
+                                <p:inputText value="#{entry.unit}">
+                                    <p:ajax event="change" 
+                                            listener="#{editCrop.onInputChanged(rowIndex)}" 
+                                            update="@form:producttable" />
+                                </p:inputText>
+                            </p:column>
+
+                        </p:dataTable>
+                    </div>
+                    <div class="ui-g-12 ui-md-6 ui-lg-6">
+                        <h:outputLabel for="sdate" value="Start Date" />
+                    </div>
+                    <div class="ui-g-12 ui-md-6 ui-lg-6">
+                        <p:datePicker id="sdate" value="#{editCrop.sdate}" pattern="yyyy-MM-dd"/>
+                    </div>
+
+                    <div class="ui-g-12 ui-md-6 ui-lg-6">
+                        <p:commandButton styleClass="blue-button" 
+                                         value="Save"
+                                         action="#{editCrop.goToSaveCrop()}" >                        
+                        </p:commandButton>
+                    </div>
+                    <div class="ui-g-12 ui-md-6 ui-lg-6">
+                        <p:button icon="pi pi-times" value="Cancel" outcome="/secured/crop/maintaincrop" />
+                    </div>
+                </div>
+            </h:form>
+        </div>
+    </ui:define>
+
+</ui:composition>

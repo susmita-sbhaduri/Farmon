@@ -42,18 +42,20 @@ public class MaintainCrop implements Serializable {
         for (CropDTO crop : crops) {
             boolean activatable = false;
             boolean addable = false;
-//            boolean notupdatable = false;
+            CropDTO cropforcount = new CropDTO();
+            cropforcount.setCropId(crop.getCropId());
+            farmondto.setCroprec(cropforcount);
+            farmondto = clientService.callCropCountService(farmondto);
             if(crop.getEndDate()!=null){
                 activatable = true;                
-//                notupdatable = true;                
             } else {
                 addable = true;                
             }
             cropActivatable.put(crop.getCropId(), activatable);
-//            cropNotUpdatable.put(crop.getCropId(), notupdatable);
             cropAddable.put(crop.getCropId(), addable);
         }
 //      Crops which have stock in cropproduct cannot be deleted
+//      Crops which does not have stock in cropproduct cannot be updated
         CropDTO cropforstock = new CropDTO();
         List<CropProductDTO> cropprodlist;
         for (CropDTO crop : crops) {
