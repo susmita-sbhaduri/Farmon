@@ -10,90 +10,124 @@
     <ui:define name="content">
         <p:growl id="growl" showDetail="true" />
         <h4>Edit Crop.</h4>
-        <f:metadata> 
-            <f:viewParam name="selectedCrop" value="#{editCrop.selectedCrop}"></f:viewParam>
+
+        <f:metadata>
+            <f:viewParam name="selectedCrop" value="#{editCrop.selectedCrop}" />
             <f:viewAction action="#{editCrop.fillExistingDetails()}" />
         </f:metadata>
 
         <div class="card">
-            <h:form id="cropaddform" style="text-align: left">
-                <div class="ui-g">
-                    <div class="ui-g-12 ui-md-6 ui-lg-6">
-                        <h:outputLabel for="cropname" value="Crop Name"/>
+            <h:form id="cropeditform" style="text-align: left">
+
+                <!-- Side-by-side flex wrapper for the two separate harvest panelGroups -->
+                <div style="display:flex; flex-wrap:wrap; gap:1.5rem; align-items:flex-start; width:100%;">
+
+                    <!-- PANEL GROUP 1: Link Harvest -->
+                    <h:panelGroup id="linkSection"
+                                  layout="block"
+                                  style="flex:1 1 400px; display:flex; align-items:center; gap:1rem;">
+                        <p:panel header="Available Harvests" style="flex:1;">
+                            <p:selectOneRadio id="availableHarvestRadio"
+                                              value="#{editCrop.selectedAvailableHarvestId}"
+                                              layout="pageDirection"
+                                              rendered="#{not empty editCrop.unlinkedHarvestRecords}">
+                                <f:selectItems value="#{editCrop.unlinkedHarvestRecords}"
+                                               var="harvest"
+                                               itemLabel="#{harvest.siteName}-#{harvest.harvestName}"
+                                               itemValue="#{harvest.harvestid}" />
+                            </p:selectOneRadio>
+                            <h:outputText value="No available harvests."
+                                          rendered="#{empty editCrop.unlinkedHarvestRecords}" />
+                        </p:panel>
+
+                        <p:commandButton value="Link Harvest"
+                                         icon="pi pi-link"
+                                         style="white-space:nowrap;"
+                                         action="#{editCrop.linkHarvest()}"
+                                         process="linkSection"
+                                         update="linkSection unlinkSection :growl" />
+                    </h:panelGroup>
+
+                    <!-- PANEL GROUP 2: Unlink Harvest -->
+                    <h:panelGroup id="unlinkSection"
+                                  layout="block"
+                                  style="flex:1 1 400px; display:flex; align-items:center; gap:1rem;">
+                        <p:panel header="Linked Harvests" style="flex:1;">
+                            <p:selectOneRadio id="linkedHarvestRadio"
+                                              value="#{editCrop.selectedLinkedHarvestId}"
+                                              layout="pageDirection"
+                                              rendered="#{not empty editCrop.linkedHarvestRecords}">
+                                <f:selectItems value="#{editCrop.linkedHarvestRecords}"
+                                               var="saved"
+                                               itemLabel="#{saved.siteName}-#{saved.harvestName}"
+                                               itemValue="#{saved.harvestid}" />
+                            </p:selectOneRadio>
+                            <h:outputText value="No harvests linked yet."
+                                          rendered="#{empty editCrop.linkedHarvestRecords}" />
+                        </p:panel>
+
+                        <p:commandButton value="Unlink Harvest"
+                                         icon="pi pi-times"
+                                         styleClass="ui-button-danger"
+                                         style="white-space:nowrap;"
+                                         action="#{editCrop.unlinkHarvest()}"
+                                         process="unlinkSection"
+                                         update="linkSection unlinkSection :growl" />
+                    </h:panelGroup>
+
+                </div>
+
+                <p:divider />
+
+                <!-- PANEL GROUP 3: Crop Name, Products and Units -->
+                <h:panelGroup id="productSection" layout="block" styleClass="ui-g">
+
+                    <div class="ui-g-12 ui-md-4 ui-lg-3">
+                        <h:outputLabel for="cropName" value="Crop Name" />
                     </div>
-                    <div class="ui-g-12 ui-md-6 ui-lg-6">
-                        <h:inputText id="cropname" value="#{editCrop.cropname}" />
+                    <div class="ui-g-12 ui-md-8 ui-lg-9">
+                        <p:inputText id="cropName" value="#{editCrop.cropname}" />
                     </div>
-                    <div class="ui-g-12 ui-md-6 ui-lg-3">
-                        <p:outputLabel value="Site-Harvest Name &amp; Count" />
-                    </div>
-                    <div class="ui-g-12 ui-md-6 ui-lg-9">
-                        <p:dataGrid value="#{editCrop.activeHarvests}" var="harvest" 
-                                    columns="2" layout="grid" 
-                                    styleClass="ui-noborder" style="border: none;">
 
-                            
-                            <h:panelGroup style="display:flex; align-items:center; gap:10px; margin-bottom: 5px;">
-
-                               
-                                <p:selectBooleanCheckbox itemLabel="#{harvest.siteName}-#{harvest.harvestName}" 
-                                                         value="#{editCrop.selectedHarvestsMap[harvest.harvestid]}" 
-                                                         disabled="#{editCrop.savedHarvestIds.contains(harvest.harvestid)}"/>
-
-                               
-                                <p:inputText placeholder="Count" 
-                                             value="#{editCrop.harvestCountsMap[harvest.harvestid]}" 
-                                             size="5">                                    
-                                    <p:keyFilter regEx="/[\d]/" /> 
-                                </p:inputText>
-
-                            </h:panelGroup>
-
-                        </p:dataGrid>
-                    </div>
-                    <div class="ui-g-12 ui-md-6 ui-lg-6">
+                    <div class="ui-g-12 ui-md-4 ui-lg-3">
                         <h:outputLabel value="Enter Products and Units" />
                     </div>
-
-                    <div class="ui-g-12 ui-md-6 ui-lg-6">
-                        <p:dataTable id="producttable" value="#{editCrop.entries}" var="entry" 
+                    <div class="ui-g-12 ui-md-8 ui-lg-9">
+                        <p:dataTable id="producttable" value="#{editCrop.entries}" var="entry"
                                      rowIndexVar="rowIndex" style="font-size: 10px;">
 
                             <p:column headerText="Product">
                                 <p:inputText value="#{entry.productName}">
-                                    <p:ajax event="change" 
-                                            listener="#{editCrop.onInputChanged(rowIndex)}" 
+                                    <p:ajax event="change"
+                                            listener="#{editCrop.onInputChanged(rowIndex)}"
                                             update="@form:producttable" />
-                                </p:inputText> 
+                                </p:inputText>
                             </p:column>
 
                             <p:column headerText="Unit">
                                 <p:inputText value="#{entry.unit}">
-                                    <p:ajax event="change" 
-                                            listener="#{editCrop.onInputChanged(rowIndex)}" 
+                                    <p:ajax event="change"
+                                            listener="#{editCrop.onInputChanged(rowIndex)}"
                                             update="@form:producttable" />
                                 </p:inputText>
                             </p:column>
 
                         </p:dataTable>
                     </div>
-                    <div class="ui-g-12 ui-md-6 ui-lg-6">
-                        <h:outputLabel for="sdate" value="Start Date" />
-                    </div>
-                    <div class="ui-g-12 ui-md-6 ui-lg-6">
-                        <p:datePicker id="sdate" value="#{editCrop.sdate}" pattern="yyyy-MM-dd"/>
+
+                    <div class="ui-g-12" style="margin-top: 1rem;">
+                        <p:commandButton value="Update Products"
+                                         icon="pi pi-save"
+                                         action="#{editCrop.updateProducts()}"
+                                         process="productSection"
+                                         update="productSection :growl" />
+                        &nbsp;&nbsp;
+                        <p:button value="Cancel"
+                                  icon="pi pi-times"
+                                  outcome="/secured/crop/maintaincrop" />
                     </div>
 
-                    <div class="ui-g-12 ui-md-6 ui-lg-6">
-                        <p:commandButton styleClass="blue-button" 
-                                         value="Save"
-                                         action="#{editCrop.goToSaveCrop()}" >                        
-                        </p:commandButton>
-                    </div>
-                    <div class="ui-g-12 ui-md-6 ui-lg-6">
-                        <p:button icon="pi pi-times" value="Cancel" outcome="/secured/crop/maintaincrop" />
-                    </div>
-                </div>
+                </h:panelGroup>
             </h:form>
         </div>
     </ui:define>

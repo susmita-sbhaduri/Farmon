@@ -27,6 +27,15 @@
                     </p:column>
                     <p:column>
                         <p:commandButton styleClass="blue-button" 
+                                         value="Edit Crop"
+                                         action="#{maintainCrop.editCrop()}" 
+                                         disabled="#{not maintainCrop.cropAddable[crop.cropId]}"
+                                         >
+                            <f:setPropertyActionListener value="#{crop}" target="#{maintainCrop.selectedCrop}" />
+                        </p:commandButton>
+                    </p:column>
+                    <p:column>
+                        <p:commandButton styleClass="blue-button" 
                                          value="Add Stock"
                                          action="#{maintainCrop.addStock()}" 
                                          disabled="#{not maintainCrop.cropAddable[crop.cropId]}">
@@ -40,34 +49,8 @@
                                          disabled="#{maintainCrop.cropNotUpdatable[crop.cropId]}">
                             <f:setPropertyActionListener value="#{crop}" target="#{maintainCrop.selectedCrop}" />
                         </p:commandButton>
-                    </p:column>
-                    <p:column>
-                        <p:commandButton styleClass="blue-button" 
-                                         value="Activate"
-                                         action="#{maintainCrop.activateCrop()}" 
-                                         disabled="#{not maintainCrop.cropActivatable[crop.cropId]}"
-                                         >
-                            <f:setPropertyActionListener value="#{crop}" target="#{maintainCrop.selectedCrop}" />
-                        </p:commandButton>
-                    </p:column>
-                    <p:column>
-                        <p:commandButton styleClass="blue-button" 
-                                         value="Delete"
-                                         action="#{maintainCrop.deleteCrop()}" 
-                                         disabled="#{not maintainCrop.cropDeletable[crop.cropId]}"
-                                         >
-                            <f:setPropertyActionListener value="#{crop}" target="#{maintainCrop.selectedCrop}" />
-                        </p:commandButton>
-                    </p:column>
-                    <p:column>
-                        <p:commandButton styleClass="blue-button" 
-                                         value="Edit Crop"
-                                         action="#{maintainCrop.editCrop()}" 
-                                         disabled="#{not maintainCrop.cropAddable[crop.cropId]}"
-                                         >
-                            <f:setPropertyActionListener value="#{crop}" target="#{maintainCrop.selectedCrop}" />
-                        </p:commandButton>
-                    </p:column>
+                    </p:column>                    
+                    
                     
                 </p:dataTable>
             </h:form>

@@ -23,7 +23,6 @@ import org.farmon.farmonclient.FarmonClient;
 import org.farmon.farmondto.CropDTO;
 import org.farmon.farmondto.CropProductDTO;
 import org.farmon.farmondto.FarmonDTO;
-import static org.farmon.farmondto.FarmonResponseCodes.DB_DUPLICATE;
 import static org.farmon.farmondto.FarmonResponseCodes.DB_SEVERE;
 import static org.farmon.farmondto.FarmonResponseCodes.SUCCESS;
 import org.farmon.farmondto.HarvestDTO;
@@ -181,7 +180,7 @@ public class AddCrop implements Serializable {
             f.addMessage(null, message);
             return redirectUrl; // Stop execution and stay on the page
         }
-        boolean isTableDataFilled = true;
+       
         for (int i = 0; i < entries.size(); i++) {
             CropProductDTO entry = entries.get(i);
             boolean isProdFilled = entry.getProductName() != null && !entry.getProductName().trim().isEmpty();
@@ -194,12 +193,14 @@ public class AddCrop implements Serializable {
                 f.addMessage(null, message);
                 return redirectUrl;
             }
-
-            if (!isProdFilled && !isUnitFilled && i == 0) {
-                isTableDataFilled = false;
-            }
         }
-        if (!isTableDataFilled) {
+        
+        // Filter out any rows where BOTH fields are empty
+        List<CropProductDTO> validEntries = entries.stream()
+                .filter(e -> (e.getProductName() != null && !e.getProductName().trim().isEmpty())
+                || (e.getUnit() != null && !e.getUnit().trim().isEmpty()))
+                .collect(Collectors.toList());
+        if (validEntries.isEmpty()) {
             message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
                     "Enter at least one product and unit.");
             f.addMessage(null, message);
@@ -211,11 +212,7 @@ public class AddCrop implements Serializable {
 //            f.addMessage("count", message);
 //            return redirectUrl;
 //        }
-        // Filter out any rows where BOTH fields are empty
-        List<CropProductDTO> validEntries = entries.stream()
-                .filter(e -> (e.getProductName() != null && !e.getProductName().trim().isEmpty())
-                || (e.getUnit() != null && !e.getUnit().trim().isEmpty()))
-                .collect(Collectors.toList());
+        
         
         int cropflag = 0;
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");

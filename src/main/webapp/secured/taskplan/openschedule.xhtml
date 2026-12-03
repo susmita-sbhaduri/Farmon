@@ -21,7 +21,9 @@
             }
         </style>
         <h4>Open Schedule.</h4>
-        <p:growl id="growl" showDetail="true" life="5000" sticky="false" />
+        <p:growl id="growl" showDetail="true" keepAlive="true" >
+            <p:autoUpdate />
+        </p:growl>
 
         <div class="card">
             <h:form id="openschedule" style="text-align: center">
@@ -43,11 +45,15 @@
                           height="400"
                           width="1000"
                           header="Task Details">
+                    
+                    <p:messages id="dialogMsgs" showDetail="true" closable="true" />
+                    
                     <p:dataTable value="#{openSchedule.tasksForSelectedDate}" 
                                  var="task"
                                  id="taskTable" 
                                  style="margin-top:2em" 
                                  reflow="true">
+
                         <p:column headerText="Title">
                             #{task.title}
                         </p:column>
@@ -55,51 +61,97 @@
                         <p:column headerText="Date">
                             #{openSchedule.getFormattedStartDate(task)}
                         </p:column>
+
                         <p:column headerText="Description">                           
-                            #{task.description eq 'RES' ? 'Resource' : (task.description eq 'LABHRVST' ? 'Labour(paid)': 
-                                               (task.description eq 'LAB' ? 'Labour': ''))}
+                            #{task.description eq 'RES' ? 'Resource' : (task.description eq 'LABHRVST' ? 'Labour(paid)' : 
+                              (task.description eq 'LAB' ? 'Labour' : ''))}
                         </p:column>
-                        <p:column>
-                            <p:commandButton value="Mark Done"
-                                             action="#{openSchedule.submitTask(task)}"
-                                             update="taskTable"
-                                             disabled="#{task.data eq 'Y'}"
-                                             icon="pi pi-check"                                             
-                                             oncomplete="PF('taskDialog').hide()" />
+
+                        <!-- Mark Done header button + checkboxes -->
+                        <p:column style="text-align: center;">
+                            <f:facet name="header">
+                                <p:commandButton value="Mark Done"
+                                                 action="#{openSchedule.submitSelectedTasks()}"
+                                                 process="taskTable"
+                                                 update="taskTable dialogMsgs"
+                                                 icon="pi pi-check">
+                                    <p:confirm header="Confirmation"
+                                               message="Are you sure you want to apply the selected task(s)?"
+                                               icon="pi pi-exclamation-triangle" />
+                                </p:commandButton>
+                            </f:facet>
+                            <p:selectBooleanCheckbox value="#{openSchedule.markDoneMap[task.id]}"
+                                                     disabled="#{task.data eq 'Y'}" />
                         </p:column>
-                        <p:column>
+
+                        <!-- Single-row Edit -->
+                        <p:column style="text-align: center;">
                             <p:commandButton value="Edit"
                                              action="#{openSchedule.editTask(task)}"
+                                             process="@this"
                                              update="taskTable"
                                              disabled="#{task.data eq 'Y'}"
-                                             icon="pi pi-check"
+                                             icon="pi pi-pencil"
                                              oncomplete="PF('taskDialog').hide()" />
                         </p:column>
-                        <p:column>
+
+                        <!-- Single-row View -->
+                        <p:column style="text-align: center;">
                             <p:commandButton value="View"
                                              action="#{openSchedule.viewTask(task)}"
+                                             process="@this"
                                              update="taskTable"
-                                             icon="pi pi-check"
+                                             icon="pi pi-eye"
                                              oncomplete="PF('taskDialog').hide()" />
                         </p:column>
-                        <p:column>
-                            <p:commandButton value="Copy"
-                                             action="#{openSchedule.copyTask(task)}"
-                                             update="taskTable"
-                                             icon="pi pi-check"
-                                             oncomplete="PF('taskDialog').hide()" />
+
+                        <!-- Copy header button + checkboxes -->
+                        <p:column style="text-align: center;">
+                            <f:facet name="header">
+                                <p:commandButton value="Copy"
+                                                 action="#{openSchedule.copySelectedTasks()}"
+                                                 process="taskTable"
+                                                 update="taskTable dialogMsgs"
+                                                 icon="pi pi-copy" />
+                            </f:facet>
+                            <p:selectBooleanCheckbox value="#{openSchedule.copyMap[task.id]}" />
                         </p:column>
-                        <p:column>
-                            <p:commandButton value="Delete"
-                                             action="#{openSchedule.deleteTask(task)}"
-                                             update="taskTable"
-                                             disabled="#{task.data eq 'Y'}"
-                                             icon="pi pi-check"
-                                             oncomplete="PF('taskDialog').hide()" />
+
+                        <!-- Delete header button + checkboxes -->
+                        <p:column style="text-align: center;">
+                            <f:facet name="header">
+                                <p:commandButton value="Delete"
+                                                 action="#{openSchedule.deleteSelectedTasks()}"
+                                                 process="taskTable"
+                                                 update="taskTable dialogMsgs"
+                                                 icon="pi pi-trash"
+                                                 oncomplete="if (args &amp;&amp; !args.validationFailed) PF('myschedule').update();" >
+                                <p:confirm header="Delete Confirmation"
+                                           message="Are you sure you want to delete the selected task(s)?"
+                                           icon="pi pi-exclamation-triangle" />
+                                </p:commandButton>
+                            </f:facet>
+                            <p:selectBooleanCheckbox value="#{openSchedule.deleteMap[task.id]}"
+                                                     disabled="#{task.data eq 'Y'}" />
                         </p:column>
 
                     </p:dataTable>
                 </p:dialog>
+                <p:confirmDialog global="true"
+                                 showEffect="fade"
+                                 hideEffect="fade"
+                                 responsive="true"
+                                 width="350"
+                                 appendTo="@(body)">
+                    <p:commandButton value="No"
+                                     type="button"
+                                     styleClass="ui-confirmdialog-no ui-button-flat"
+                                     icon="pi pi-times" />
+                    <p:commandButton value="Yes"
+                                     type="button"
+                                     styleClass="ui-confirmdialog-yes"
+                                     icon="pi pi-check" />
+                </p:confirmDialog>
                 <p:dialog id="addDialog"
                           widgetVar="addDialog" 
                           modal="true" 
@@ -108,12 +160,12 @@
                     <div style="text-align: left;">
 
 
-                            <p:commandButton value="Create new Task"
-                                             action="#{openSchedule.onDateConfirm}"
-                                             update="addDialog"
-                                             icon="pi pi-check"                                             
-                                             oncomplete="PF('addDialog').hide()" />
- 
+                        <p:commandButton value="Create new Task"
+                                         action="#{openSchedule.onDateConfirm}"
+                                         update="addDialog"
+                                         icon="pi pi-check"                                             
+                                         oncomplete="PF('addDialog').hide()" />
+
 
                     </div>
                 </p:dialog>

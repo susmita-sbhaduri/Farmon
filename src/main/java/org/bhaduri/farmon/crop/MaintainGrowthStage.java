@@ -65,9 +65,9 @@ public class MaintainGrowthStage implements Serializable {
             farmondto = clientService.callCropListService(farmondto);
             crops = farmondto.getCroplist();
             for (CropDTO crop : crops) {
-                if (crop.getEndDate() != null) {
-                    crops.remove(crop);
-                }
+//                if (crop.getEndDate() != null) {
+//                    crops.remove(crop);
+//                }
             }
         }
     }

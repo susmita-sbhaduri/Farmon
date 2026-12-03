@@ -38,13 +38,20 @@ import org.farmon.farmondto.InventoryDTO;
 public class EditCrop implements Serializable {
     
     private String selectedCrop;
-    List<HarvestDTO> activeHarvests;
+    List<HarvestDTO> activeHarvests;    
+    List<HarvestDTO> unlinkedHarvestRecords;
+    List<HarvestDTO> linkedHarvestRecords;
     private List<CropProductDTO> entries;
-    private String cropname;    
+    private List<CropDTO> savedCropRecords;
+    private String cropname;  
+    private String existingCropname;
     private Date sdate = new Date();
+    private String selectedAvailableHarvestId;
+    private String selectedLinkedHarvestId;
+    private List<CropProductDTO> originalProductsList = new ArrayList<>();
     private Map<String, Boolean> selectedHarvestsMap = new HashMap<>();
     private Map<String, String> harvestCountsMap = new HashMap<>();
-    private Set<String> savedHarvestIds = new HashSet<>();
+//    private Set<String> savedHarvestIds = new HashSet<>();
     
     public EditCrop() {
     }
@@ -53,60 +60,6 @@ public class EditCrop implements Serializable {
         FarmonClient clientService = new FarmonClient();
         farmondto = clientService.callActiveHarvestListService(farmondto);
         activeHarvests = farmondto.getHarvestlist();
-
-        farmondto = clientService.callDistinctHarInvService(farmondto);
-        List<HarvestDTO> existingharvests = farmondto.getHarvestlist();
-        
-        
-        CropDTO searchDto = new CropDTO();
-        searchDto.setCropId(selectedCrop);
-        farmondto.setCroprec(searchDto);
-        
-        farmondto = clientService.callCropListForCropidService(farmondto); 
-        List<CropDTO> savedCropRecords = farmondto.getCroplist();
-        
-        Set<String> currentCropHarvestIds = new HashSet<>();
-        
-        if (savedCropRecords != null && !savedCropRecords.isEmpty()) {
-            cropname = savedCropRecords.get(0).getCropName();
-            String hId;
-            for (CropDTO savedRecord : savedCropRecords) {
-                hId = savedRecord.getHarvestid();
-
-                currentCropHarvestIds.add(hId); // Save ID for the filter step below                
-                savedHarvestIds.add(hId);//Track the ID so the XHTML knows to lock it
-                // Check the box
-                selectedHarvestsMap.put(hId, true);
-
-                // Fill the count (Assuming TotalStock holds the count string)
-                harvestCountsMap.put(hId, savedRecord.getTotalStock());
-            }
-        }
-        if (activeHarvests != null && existingharvests != null) {
-            Set<String> existingIds = existingharvests.stream()
-                    .map(HarvestDTO::getHarvestid)
-                    .collect(Collectors.toSet());
-
-            // Remove the harvest ONLY IF it is in use by someone else 
-            // (!currentCropHarvestIds.contains prevents removing the ones we are editing)
-            activeHarvests.removeIf(harvest
-                    -> existingIds.contains(harvest.getHarvestid())
-                    && !currentCropHarvestIds.contains(harvest.getHarvestid())
-            );
-        }
-        
-        CropProductDTO cropprodrec = new CropProductDTO();
-        cropprodrec.setCropId(selectedCrop);
-        farmondto.setCropprodrec(cropprodrec);
-        farmondto = clientService.callCropprodLstCropidService(farmondto);
-        List<CropProductDTO> savedProducts = farmondto.getCropprodlist();
-        if (savedProducts != null && !savedProducts.isEmpty()) {
-            entries = savedProducts;
-        } else {
-            entries = new ArrayList<>();
-        }
-        entries.add(new CropProductDTO());
-
         String redirectUrl = "/secured/crop/maintaincrop?faces-redirect=true";
         FacesMessage message;
         FacesContext f = FacesContext.getCurrentInstance();
@@ -118,6 +71,72 @@ public class EditCrop implements Serializable {
             f.addMessage(null, message);
             return redirectUrl;
         } 
+        
+        unlinkedHarvestRecords = farmondto.getHarvestlist();
+        
+        farmondto = clientService.callDistinctHarInvService(farmondto);
+        List<HarvestDTO> existingharvests = farmondto.getHarvestlist();        
+        
+        CropDTO searchDto = new CropDTO();
+        searchDto.setCropId(selectedCrop);
+        farmondto.setCroprec(searchDto);
+        
+        farmondto = clientService.callCropListForCropidService(farmondto); 
+        savedCropRecords = farmondto.getCroplist();
+        
+        Set<String> currentCropHarvestIds = new HashSet<>();
+        
+        if (savedCropRecords != null && !savedCropRecords.isEmpty()) {
+            cropname = savedCropRecords.get(0).getCropName();
+            existingCropname = cropname;
+            String hId;
+            HarvestDTO harvestRecForCrop = new HarvestDTO();
+            linkedHarvestRecords = new ArrayList<>();
+            int i = 0;
+            for (CropDTO savedRecord : savedCropRecords) {
+                hId = savedRecord.getHarvestid();
+                harvestRecForCrop.setHarvestid(hId);
+                farmondto.setHarvestrecord(harvestRecForCrop);                
+                farmondto = clientService.callHarvestRecService(farmondto);
+                linkedHarvestRecords.add(i, farmondto.getHarvestrecord());
+                i = i+1;
+                
+                currentCropHarvestIds.add(hId); // Save ID for the filter step below                
+            }
+        }
+        if (unlinkedHarvestRecords != null && existingharvests != null) {
+            Set<String> existingIds = existingharvests.stream()
+                    .map(HarvestDTO::getHarvestid)
+                    .collect(Collectors.toSet());
+
+            // Remove the harvest if it is in use in the inventory or 
+            // currentCropHarvestIds.contains it
+            unlinkedHarvestRecords.removeIf(harvest
+                    -> existingIds.contains(harvest.getHarvestid())
+                    || currentCropHarvestIds.contains(harvest.getHarvestid())
+            );
+        }
+        
+        CropProductDTO cropprodrec = new CropProductDTO();
+        cropprodrec.setCropId(selectedCrop);
+        farmondto.setCropprodrec(cropprodrec);
+        farmondto = clientService.callCropprodLstCropidService(farmondto);
+        List<CropProductDTO> savedProducts = farmondto.getCropprodlist();
+        originalProductsList = new ArrayList<>();
+        if (savedProducts != null && !savedProducts.isEmpty()) {
+            entries = savedProducts;
+            for (CropProductDTO p : savedProducts) {
+                CropProductDTO origCopy = new CropProductDTO();
+                origCopy.setProductId(p.getProductId());
+                origCopy.setCropId(p.getCropId());
+                origCopy.setProductName(p.getProductName() == null ? "" : p.getProductName().trim());
+                origCopy.setUnit(p.getUnit() == null ? "" : p.getUnit().trim());
+                originalProductsList.add(origCopy);
+            }
+        } else {
+            entries = new ArrayList<>();
+        }
+        entries.add(new CropProductDTO());
         return null;       
     }
     
@@ -136,7 +155,256 @@ public class EditCrop implements Serializable {
             }
         }
     }
-    
+    public String updateProducts(){
+        String redirectUrl = "/secured/crop/editcrop?faces-redirect=true&selectedCrop="+ selectedCrop;
+        FarmonDTO farmondto = new FarmonDTO();
+        FarmonClient clientService = new FarmonClient();
+        int sqlFlag = 0;
+        FacesMessage message = null;
+        FacesContext f = FacesContext.getCurrentInstance();
+        f.getExternalContext().getFlash().setKeepMessages(true);
+        if (cropname.isBlank()) {
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Cropname is mandatory.",
+                    "Cropname is mandatory.");
+            f.addMessage("cropname", message);
+            return redirectUrl;
+        }
+
+        if (entries == null || entries.isEmpty()) {
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                    "Enter at least one product and unit.");
+            f.addMessage(null, message);
+            return redirectUrl; // Stop execution and stay on the page
+        }
+        
+        for (int i = 0; i < entries.size(); i++) {
+            CropProductDTO entry = entries.get(i);
+            boolean isProdFilled = entry.getProductName() != null && !entry.getProductName().trim().isEmpty();
+            boolean isUnitFilled = entry.getUnit() != null && !entry.getUnit().trim().isEmpty();
+
+            // If it's a half-filled row, block the save and show a message
+            if ((isProdFilled && !isUnitFilled) || (!isProdFilled && isUnitFilled)) {
+                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure.",
+                        "Both products and corresponding units are mandatory.");
+                f.addMessage(null, message);
+                return redirectUrl;
+            }
+        }
+        // Filter out any rows where BOTH fields are empty
+        List<CropProductDTO> validEntries = entries.stream()
+                .filter(e -> (e.getProductName() != null && !e.getProductName().trim().isEmpty())
+                || (e.getUnit() != null && !e.getUnit().trim().isEmpty()))
+                .collect(Collectors.toList());
+        
+        if (validEntries.isEmpty()) {
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                    "Enter at least one product and unit.");
+            f.addMessage(null, message);
+            return redirectUrl;
+        }
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        List<CropProductDTO> newEntries = new ArrayList<>();
+        List<CropProductDTO> updatedEntries = new ArrayList<>();
+        for (CropProductDTO entry : validEntries) {
+            String currId = entry.getProductId();
+            String currName = entry.getProductName() == null ? "" : entry.getProductName().trim();
+            String currUnit = entry.getUnit() == null ? "" : entry.getUnit().trim();
+
+            entry.setProductName(currName);
+            entry.setUnit(currUnit);
+
+            // Match against originalProductsList by productId
+            CropProductDTO origMatch = null;
+            if (currId != null && !currId.isBlank()) {
+                for (CropProductDTO orig : originalProductsList) {
+                    if (currId.equals(orig.getProductId())) {
+                        origMatch = orig;
+                        break;
+                    }
+                }
+            }
+
+            if (origMatch == null) {
+                // New row added in the UI (assign new productId before calling your insert service)
+                entry.setCropId(selectedCrop);
+                newEntries.add(entry);
+            } else {
+                // Existing row — check whether productName or unit changed
+                boolean nameChanged = !origMatch.getProductName().equals(currName);
+                boolean unitChanged = !origMatch.getUnit().equals(currUnit);
+
+                if (nameChanged || unitChanged) {
+                    // entry already carries its original productId for the UPDATE call
+                    updatedEntries.add(entry);
+                }
+            }
+        }
+        int sqlflagnew = 0;
+        if (!newEntries.isEmpty()) {
+            int cropprodaddres;
+            int cropprodflag = 0;
+
+            for (int i = 0; i < newEntries.size(); i++) {
+                CropProductDTO cropprodrec = new CropProductDTO();
+                farmondto = clientService.callMaxCropprodIdService(farmondto);
+                int cropprodid = Integer.parseInt(farmondto.getCropprodrec().getId());
+                if (cropprodid == 0) {
+                    cropprodid = 1;
+                } else {
+                    cropprodid = cropprodid + 1;
+                }
+                cropprodrec.setCropId(selectedCrop);
+                farmondto.setCropprodrec(cropprodrec);
+                farmondto = clientService.callMaxProdIdForCropIdService(farmondto);
+                int productId = Integer.parseInt(farmondto.getCropprodrec().getProductId());
+                productId = productId + 1;
+                cropprodrec.setId(String.valueOf(cropprodid));
+                cropprodrec.setCropId(selectedCrop);
+                cropprodrec.setProductId(String.valueOf(productId));
+                cropprodrec.setProductName(newEntries.get(i).getProductName());
+                cropprodrec.setTotalstock("0.00");
+                cropprodrec.setUnit(newEntries.get(i).getUnit());
+                farmondto.setCropprodrec(cropprodrec);
+                farmondto = clientService.callAddCropProdService(farmondto);
+                cropprodaddres = farmondto.getResponses().getFarmon_ADD_RES();
+                if (cropprodaddres == SUCCESS) {
+                    newEntries.get(i).setProductId(String.valueOf(productId));
+                    cropprodflag = cropprodflag + 1;
+                    cropprodid = cropprodid + 1;
+                    cropprodrec = new CropProductDTO();
+                } else {
+                    break;
+                }
+            }
+            if (newEntries.size() == cropprodflag) {
+                sqlflagnew = sqlflagnew + 1;
+            } else {
+                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                        "cropproduct records could not be updated correctly");
+                f.addMessage(null, message);
+                return redirectUrl;
+            }
+            if (newEntries.size() == cropprodflag){ //if cropproduct is updated sucessfully
+                int invprodflag = 0;
+                for (int i = 0; i < newEntries.size(); i++) {
+                    int invflag = 0;
+                    for (int ii = 0; ii < savedCropRecords.size(); ii++) {
+                        InventoryDTO inventoryrec = new InventoryDTO();
+                        farmondto = clientService.callMaxInvIdService(farmondto);
+                        int invid = Integer.parseInt(farmondto.getInventoryrec().getInventoryId());
+                        if (invid == 0) {
+                            invid = 1;
+                        } else {
+                            invid = invid + 1;
+                        }
+                        int invaddres;
+                        inventoryrec.setInventoryId(String.valueOf(invid));
+                        inventoryrec.setCropId(selectedCrop);
+                        inventoryrec.setProductId(newEntries.get(i).getProductId());
+                        inventoryrec.setHarvestId(savedCropRecords.get(ii).getHarvestid());
+                        inventoryrec.setCurrentQty("0.00");
+                        inventoryrec.setLastupdatedate(savedCropRecords.get(ii).getStartDate());
+                        farmondto.setInventoryrec(inventoryrec);
+                        farmondto = clientService.callAddInvService(farmondto);
+                        invaddres = farmondto.getResponses().getFarmon_ADD_RES();
+                        if (invaddres == SUCCESS) {
+                            invflag = invflag + 1;
+                            invid = invid + 1;
+                            inventoryrec = new InventoryDTO();
+                        } else {
+                            break;
+                        }
+                    }
+                    if (savedCropRecords.size() == invflag) {
+                        invprodflag = invprodflag + 1;
+                    } else {
+                        break;
+                    }
+                }
+                if (newEntries.size() == invprodflag) {
+                    sqlflagnew = sqlflagnew + 1;
+                } else {
+                    message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                            "Inventory records could not be updated correctly");
+                    f.addMessage(null, message);
+
+                    for (int i = 0; i < newEntries.size(); i++) {
+                        CropProductDTO cropproddel = new CropProductDTO();
+                        cropproddel.setCropId(selectedCrop);
+                        cropproddel.setProductId(newEntries.get(i).getProductId());
+                        farmondto.setCropprodrec(cropproddel);
+                        farmondto = clientService.callDelCroprdCrpidPrdidService(farmondto);
+                        int delres = farmondto.getResponses().getFarmon_DEL_RES();
+                        if (delres == DB_SEVERE) {
+                            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                                    "cropproduct record could not be deleted");
+                            f.addMessage(null, message);
+                            break;
+                        }
+                    }
+                    return redirectUrl;
+                }
+                if (sqlflagnew == 2) {
+                    message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Success",
+                            "Product details for the crop is updated successfully.");
+                    f.addMessage(null, message);
+                }
+            }
+        }
+        
+        if (!updatedEntries.isEmpty()) {
+            int cropprodaddres;
+            int cropprodupdflag = 0;
+
+            for (int i = 0; i < updatedEntries.size(); i++) {
+                CropProductDTO cropprodrec = new CropProductDTO();
+                cropprodrec.setCropId(selectedCrop);
+                cropprodrec.setProductId(updatedEntries.get(i).getProductId());
+                cropprodrec.setProductName(updatedEntries.get(i).getProductName());
+                cropprodrec.setUnit(updatedEntries.get(i).getUnit());
+                farmondto.setCropprodrec(cropprodrec);
+                farmondto = clientService.callUpdCroprdCrpidPrdidService(farmondto);
+                cropprodaddres = farmondto.getResponses().getFarmon_EDIT_RES();
+                if (cropprodaddres == SUCCESS) {
+                    cropprodupdflag = cropprodupdflag+1;
+                } else {
+                    break;
+                }
+            }
+            if (updatedEntries.size() == cropprodupdflag) {
+                message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Success",
+                        "Product details are updated successfully.");
+                f.addMessage(null, message);
+            } else {
+                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                        "Product details could not be updated correctly.");
+                f.addMessage(null, message);
+                return redirectUrl;
+            }
+        }
+        
+        if (!cropname.equals(existingCropname)) {
+            CropDTO croprec = new CropDTO();
+            croprec.setCropId(selectedCrop);
+            croprec.setCropName(cropname);
+            farmondto.setCroprec(croprec);
+            farmondto = clientService.callUpdCropForCropidService(farmondto);
+            int updres = farmondto.getResponses().getFarmon_EDIT_RES();
+            if (updres == SUCCESS) {
+                message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Success",
+                        "Cropname is updated successfully.");
+                f.addMessage(null, message);
+            }
+            if (updres == DB_SEVERE) {
+                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                        "crop record could not be updated");
+                f.addMessage(null, message);
+                return redirectUrl;
+            }
+        }
+
+        return redirectUrl;
+    }
     public String goToSaveCrop() {
         String redirectUrl = "/secured/crop/maintaincrop?faces-redirect=true";
         FarmonDTO farmondto = new FarmonDTO();
@@ -500,13 +768,63 @@ public class EditCrop implements Serializable {
     public void setHarvestCountsMap(Map<String, String> harvestCountsMap) {
         this.harvestCountsMap = harvestCountsMap;
     }
-    
-    public Set<String> getSavedHarvestIds() {
-        return savedHarvestIds;
+
+    public List<HarvestDTO> getLinkedHarvestRecords() {
+        return linkedHarvestRecords;
     }
 
-    public void setSavedHarvestIds(Set<String> savedHarvestIds) {
-        this.savedHarvestIds = savedHarvestIds;
+    public void setLinkedHarvestRecords(List<HarvestDTO> linkedHarvestRecords) {
+        this.linkedHarvestRecords = linkedHarvestRecords;
     }
+    
+    public List<HarvestDTO> getUnlinkedHarvestRecords() {
+        return unlinkedHarvestRecords;
+    }
+
+    public void setUnlinkedHarvestRecords(List<HarvestDTO> unlinkedHarvestRecords) {
+        this.unlinkedHarvestRecords = unlinkedHarvestRecords;
+    }
+
+    public String getSelectedAvailableHarvestId() {
+        return selectedAvailableHarvestId;
+    }
+
+    public void setSelectedAvailableHarvestId(String selectedAvailableHarvestId) {
+        this.selectedAvailableHarvestId = selectedAvailableHarvestId;
+    }
+
+    public String getSelectedLinkedHarvestId() {
+        return selectedLinkedHarvestId;
+    }
+
+    public void setSelectedLinkedHarvestId(String selectedLinkedHarvestId) {
+        this.selectedLinkedHarvestId = selectedLinkedHarvestId;
+    }
+
+    public List<CropDTO> getSavedCropRecords() {
+        return savedCropRecords;
+    }
+
+    public void setSavedCropRecords(List<CropDTO> savedCropRecords) {
+        this.savedCropRecords = savedCropRecords;
+    }
+
+    public String getExistingCropname() {
+        return existingCropname;
+    }
+
+    public void setExistingCropname(String existingCropname) {
+        this.existingCropname = existingCropname;
+    }
+
+    public List<CropProductDTO> getOriginalProductsList() {
+        return originalProductsList;
+    }
+
+    public void setOriginalProductsList(List<CropProductDTO> originalProductsList) {
+        this.originalProductsList = originalProductsList;
+    }
+    
+    
 
 }
