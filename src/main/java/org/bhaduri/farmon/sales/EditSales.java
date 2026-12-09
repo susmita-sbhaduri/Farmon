@@ -13,8 +13,11 @@ import java.math.BigDecimal;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.farmon.farmonclient.FarmonClient;
 import org.farmon.farmondto.BuyerDTO;
 import org.farmon.farmondto.CropDTO;
@@ -48,7 +51,11 @@ public class EditSales implements Serializable {
     
     public EditSales() {
     }
-    public void fillValues() {
+    public String fillValues() {
+        String redirectUrl = "/secured/crop/maintainsales";
+        FacesMessage message;
+        FacesContext f = FacesContext.getCurrentInstance();
+        f.getExternalContext().getFlash().setKeepMessages(true);
         FarmonDTO farmondto = new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
         CropDTO croprec = new CropDTO();
@@ -63,6 +70,25 @@ public class EditSales implements Serializable {
         farmondto.setSalesrec(salesrecord);
         farmondto = clientService.callLastSalesHarForCropService(farmondto);
         harvestForCrop = farmondto.getHarvestrecord();
+        
+        //check if the harvest has the crops closed
+        croprec = new CropDTO();
+        croprec.setCropId(selectedCrop);
+        farmondto.setCroprec(croprec);
+        farmondto = clientService.callZeroHarListCropidService(farmondto);
+        List<CropDTO> cropZHar = farmondto.getCroplist();
+        Set<String> closedHarIds = (cropZHar == null)
+        ? Collections.emptySet()
+                : cropZHar.stream()
+                        .map(CropDTO::getHarvestid)
+                        .collect(Collectors.toSet());
+        // Check if the single harvestForCrop DTO is closed (totalstock = 0)
+        if (harvestForCrop != null && closedHarIds.contains(harvestForCrop.getHarvestid())) {
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                    "The crop is closed in the last updated harvest.");
+            f.addMessage(null, message);
+            return redirectUrl;
+        }
 
         CropProductDTO cropprodrec = new CropProductDTO();
         cropprodrec.setCropId(selectedCrop);
@@ -103,6 +129,7 @@ public class EditSales implements Serializable {
         }
         farmondto = clientService.callBuyerListService(farmondto);
         buyerlist = farmondto.getBuyerlist();
+        return null;
     }
     
     public String goToEditSales() throws ParseException {

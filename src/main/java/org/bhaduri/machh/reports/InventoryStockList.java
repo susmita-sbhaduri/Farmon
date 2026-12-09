@@ -24,7 +24,7 @@ import org.farmon.farmondto.InventoryDTO;
  */
 @Named(value = "inventoryStockList")
 @ViewScoped
-public class InventoryStockList implements Serializable {
+    public class InventoryStockList implements Serializable {
 
     List<InvDatewiseStock> invstocklist;
 
@@ -34,10 +34,9 @@ public class InventoryStockList implements Serializable {
         invstocklist = new ArrayList<>();
         FarmonDTO farmondto = new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
-        farmondto = clientService.callDistinctHarInvService(farmondto);
+        //        farmondto = clientService.callDistinctHarInvService(farmondto);
+        farmondto = clientService.callActiveHarvestListService(farmondto);
         List<HarvestDTO> activeharvestlst = farmondto.getHarvestlist();
-//        farmondto = clientService.callActiveCropLstService(farmondto);
-//        List<CropDTO> crops = farmondto.getCroplist();
         InvDatewiseStock rec = new InvDatewiseStock();
         for (int i = 0; i < activeharvestlst.size(); i++) {  
             InventoryDTO harvestinv = new InventoryDTO();

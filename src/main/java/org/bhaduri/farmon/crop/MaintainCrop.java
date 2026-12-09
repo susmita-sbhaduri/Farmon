@@ -37,7 +37,8 @@ public class MaintainCrop implements Serializable {
         FarmonDTO farmondto= new FarmonDTO();
         FarmonClient clientService = new FarmonClient();        
         farmondto = clientService.callCropListService(farmondto);
-        crops = farmondto.getCroplist(); 
+        crops = farmondto.getCroplist();
+        
         for (CropDTO crop : crops) {           
             boolean addable = false;
             CropDTO harvestforcrop = new CropDTO();
@@ -47,13 +48,20 @@ public class MaintainCrop implements Serializable {
             List<CropDTO> cropnonZHar = farmondto.getCroplist();
             farmondto = clientService.callZeroHarListCropidService(farmondto);
             List<CropDTO> cropZHar = farmondto.getCroplist();
-            
-            int sizeNonZ = (cropnonZHar != null) ? cropnonZHar.size() : 0;
-            int sizeZ = (cropZHar != null) ? cropZHar.size() : 0;
-            
-            if(sizeNonZ > sizeZ){
-                addable = true;                
-            }
+
+            long sizeNonZ = (cropnonZHar == null) ? 0 : cropnonZHar.stream()
+                    .map(CropDTO::getHarvestid)
+                    .filter(id -> id != null && !id.isBlank())
+                    .distinct()
+                    .count();
+
+            long sizeZ = (cropZHar == null) ? 0 : cropZHar.stream()
+                    .map(CropDTO::getHarvestid)
+                    .filter(id -> id != null && !id.isBlank())
+                    .distinct()
+                    .count();
+
+            addable = (sizeNonZ > sizeZ);
             
             cropAddable.put(crop.getCropId(), addable);
         }

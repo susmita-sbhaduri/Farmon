@@ -15,6 +15,9 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.farmon.farmonclient.FarmonClient;
 import org.farmon.farmondto.CropDTO;
 import org.farmon.farmondto.CropProdWithStock;
@@ -57,14 +60,30 @@ public class AddStock implements Serializable {
         farmondto = clientService.callCropRecService(farmondto);
         croprec = farmondto.getCroprec();
         selectedCropName = croprec.getCropName();
-//        unit = croprec.getUnit();
 
         InventoryDTO invrec = new InventoryDTO();
         invrec.setCropId(selectedCrop);
         farmondto.setInventoryrec(invrec);
         farmondto = clientService.callInvHarForCropService(farmondto);
         harvestForCrop = farmondto.getHarvestlist();
+        //remove the harvests where the crops are closed
+        croprec = new CropDTO();
+        croprec.setCropId(selectedCrop);
+        farmondto.setCroprec(croprec);
+        farmondto = clientService.callZeroHarListCropidService(farmondto);
+        List<CropDTO> cropZHar = farmondto.getCroplist();
+        if (harvestForCrop != null && cropZHar != null && !cropZHar.isEmpty()) {
+            Set<String> closedHarIds = cropZHar.stream()
+                    .map(CropDTO::getHarvestid)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
 
+            // Remove the harvest if the crop is closed for that in Crop table that is totalstock=0
+            harvestForCrop.removeIf(harvest
+                    -> closedHarIds.contains(harvest.getHarvestid())                    
+            );
+        }
+        
         CropProductDTO cropprodrec = new CropProductDTO();
         cropprodrec.setCropId(selectedCrop);
         farmondto.setCropprodrec(cropprodrec);

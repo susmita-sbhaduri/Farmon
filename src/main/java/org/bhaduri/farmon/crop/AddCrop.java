@@ -11,6 +11,7 @@ import jakarta.faces.view.ViewScoped;
 import java.io.Serializable;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -55,38 +56,67 @@ public class AddCrop implements Serializable {
         FarmonDTO farmondto = new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
         farmondto = clientService.callActiveHarvestListService(farmondto);
-//        List<HarvestDTO> activeharvestlst = farmondto.getHarvestlist();
         activeHarvests = farmondto.getHarvestlist();
 
-        farmondto = clientService.callDistinctHarInvService(farmondto);
-        List<HarvestDTO> existingharvests = farmondto.getHarvestlist();
+//        farmondto = clientService.callDistinctHarInvService(farmondto);
+//        List<HarvestDTO> existingharvests = farmondto.getHarvestlist();
 
-        if (activeHarvests != null && existingharvests != null) {
-            Set<String> existingIds = existingharvests.stream()
-                    .map(HarvestDTO::getHarvestid)
-                    .collect(Collectors.toSet());
-            activeHarvests.removeIf(harvest -> existingIds.contains(harvest.getHarvestid()));
-        }
-        entries = new ArrayList<>();
-        // Add the initial empty pair of textboxes
-        entries.add(new CropProductDTO());
+//        if (activeHarvests != null && existingharvests != null) {
+//            Set<String> existingIds = existingharvests.stream()
+//                    .map(HarvestDTO::getHarvestid)
+//                    .collect(Collectors.toSet());
+//            activeHarvests.removeIf(harvest -> existingIds.contains(harvest.getHarvestid()));
+//        }
 
+        // 1. Fetch all active harvests
+        farmondto = clientService.callActiveHarvestListService(farmondto);
+        activeHarvests = farmondto.getHarvestlist();
+        
         String redirectUrl = "/secured/userhome?faces-redirect=true";
         FacesMessage message;
         FacesContext f = FacesContext.getCurrentInstance();
         f.getExternalContext().getFlash().setKeepMessages(true);
-//        message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Both products and corresponding units are mandatory.",
-//                    "Both products and corresponding units are mandatory."); 
-//        f.addMessage(null, message);
 
         if (activeHarvests == null) {
             message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure",
                     "No active harvests.");
             f.addMessage(null, message);
             return redirectUrl;
-        } else {
-            return null;
-        }
+        } 
+// 2. Fetch non-zero (occupied) and zero (closed) crop records
+        farmondto = clientService.callNon0StockCropListService(farmondto);
+        List<CropDTO> cropnonZHar = farmondto.getCroplist();
+       
+        farmondto = clientService.callZeroStockCropListService(farmondto);
+        List<CropDTO> cropZHar = farmondto.getCroplist();
+
+// 3. Collect harvest IDs from both lists
+        Set<String> nonZeroHarIds = (cropnonZHar == null)
+                ? Collections.emptySet()
+                : cropnonZHar.stream()
+                        .map(CropDTO::getHarvestid)
+                        .filter(id -> id != null && !id.isBlank())
+                        .collect(Collectors.toSet());
+
+        Set<String> zeroHarIds = (cropZHar == null)
+                ? Collections.emptySet()
+                : cropZHar.stream()
+                        .map(CropDTO::getHarvestid)
+                        .filter(id -> id != null && !id.isBlank())
+                        .collect(Collectors.toSet());
+
+// 4. Remove occupied harvests, keeping any that appear in closed (zero) harvests
+        activeHarvests.removeIf(harvest
+                -> nonZeroHarIds.contains(harvest.getHarvestid())
+                && !zeroHarIds.contains(harvest.getHarvestid())
+        );
+
+
+        entries = new ArrayList<>();
+        // Add the initial empty pair of textboxes
+        entries.add(new CropProductDTO());
+        return null;
+        
     }
 
     // Ajax listener fired when an input value changes

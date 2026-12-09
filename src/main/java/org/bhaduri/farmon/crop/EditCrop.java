@@ -9,12 +9,13 @@ import jakarta.faces.context.FacesContext;
 import jakarta.inject.Named;
 import jakarta.faces.view.ViewScoped;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,14 +37,14 @@ import org.farmon.farmondto.InventoryDTO;
 @Named(value = "editCrop")
 @ViewScoped
 public class EditCrop implements Serializable {
-    
+
     private String selectedCrop;
-    List<HarvestDTO> activeHarvests;    
+    
     List<HarvestDTO> unlinkedHarvestRecords;
     List<HarvestDTO> linkedHarvestRecords;
     private List<CropProductDTO> entries;
     private List<CropDTO> savedCropRecords;
-    private String cropname;  
+    private String cropname;
     private String existingCropname;
     private Date sdate = new Date();
     private String selectedAvailableHarvestId;
@@ -52,42 +53,87 @@ public class EditCrop implements Serializable {
     private Map<String, Boolean> selectedHarvestsMap = new HashMap<>();
     private Map<String, String> harvestCountsMap = new HashMap<>();
 //    private Set<String> savedHarvestIds = new HashSet<>();
-    
+
     public EditCrop() {
     }
+
     public String fillExistingDetails() throws NamingException {
         FarmonDTO farmondto = new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
         farmondto = clientService.callActiveHarvestListService(farmondto);
-        activeHarvests = farmondto.getHarvestlist();
+        unlinkedHarvestRecords = farmondto.getHarvestlist();
         String redirectUrl = "/secured/crop/maintaincrop?faces-redirect=true";
         FacesMessage message;
         FacesContext f = FacesContext.getCurrentInstance();
         f.getExternalContext().getFlash().setKeepMessages(true);
 
-        if (activeHarvests == null) {
+        if (unlinkedHarvestRecords == null) {
             message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure",
                     "No active harvests.");
             f.addMessage(null, message);
             return redirectUrl;
-        } 
-        
-        unlinkedHarvestRecords = farmondto.getHarvestlist();
-        
-        farmondto = clientService.callDistinctHarInvService(farmondto);
-        List<HarvestDTO> existingharvests = farmondto.getHarvestlist();        
+        }
+        // 2. Fetch non-zero (occupied) and zero (closed) crop records
+        farmondto = clientService.callNon0StockCropListService(farmondto);
+        List<CropDTO> allCropnonZHar = farmondto.getCroplist();
+       
+        farmondto = clientService.callZeroStockCropListService(farmondto);
+        List<CropDTO> allCropZHar = farmondto.getCroplist();
+
+// 3. Collect harvest IDs from both lists
+        Set<String> nonZeroHarIds = (allCropnonZHar == null)
+                ? Collections.emptySet()
+                : allCropnonZHar.stream()
+                        .map(CropDTO::getHarvestid)
+                        .filter(id -> id != null && !id.isBlank())
+                        .collect(Collectors.toSet());
+
+        Set<String> zeroHarIds = (allCropZHar == null)
+                ? Collections.emptySet()
+                : allCropZHar.stream()
+                        .map(CropDTO::getHarvestid)
+                        .filter(id -> id != null && !id.isBlank())
+                        .collect(Collectors.toSet());
+
+// 4. Remove occupied harvests, keeping any that appear in closed (zero) harvests
+        unlinkedHarvestRecords.removeIf(harvest
+                -> nonZeroHarIds.contains(harvest.getHarvestid())
+                && !zeroHarIds.contains(harvest.getHarvestid())
+        );
         
         CropDTO searchDto = new CropDTO();
         searchDto.setCropId(selectedCrop);
         farmondto.setCroprec(searchDto);
+        //Crop records with totalstock > 0
+        farmondto = clientService.callNon0HarListCropidService(farmondto);
+        List<CropDTO> cropnonZHar = farmondto.getCroplist();
+        //Crop records with totalstock = 0
+        farmondto = clientService.callZeroHarListCropidService(farmondto);
+        List<CropDTO> cropZHar = farmondto.getCroplist();
+        //savedCropRecords should contain all the records for the crop with the harvestIds which
+        //have totalstock > 0 and if there is any records with the harvestid with totalstock=0,
+        //those records are removed meaning crops are closed in those harvests and those harvests 
+        //are available for linking. However the cropname is shown in any case
         
-        farmondto = clientService.callCropListForCropidService(farmondto); 
-        savedCropRecords = farmondto.getCroplist();
-        
-        Set<String> currentCropHarvestIds = new HashSet<>();
-        
+        savedCropRecords = (cropnonZHar != null) ? new ArrayList<>(cropnonZHar) : new ArrayList<>();
+//        cropname = savedCropRecords.get(0).getCropName();
+        if (cropZHar != null && !cropZHar.isEmpty()) {
+            Set<String> zeroHarvestIds = cropZHar.stream()
+                    .map(CropDTO::getHarvestid)
+                    .filter(id -> id != null && !id.isBlank())
+                    .collect(Collectors.toSet());
+
+            savedCropRecords.removeIf(crop -> zeroHarvestIds.contains(crop.getHarvestid()));
+       
+        }
+        // Remove duplicate cropId + harvestid combinations (keeps the first occurrence)
+        Set<String> seenKeys = new HashSet<>();
+        savedCropRecords.removeIf(crop -> !seenKeys.add(crop.getCropId() + "|" + crop.getHarvestid()));
+
+
+
         if (savedCropRecords != null && !savedCropRecords.isEmpty()) {
-            cropname = savedCropRecords.get(0).getCropName();
+            
             existingCropname = cropname;
             String hId;
             HarvestDTO harvestRecForCrop = new HarvestDTO();
@@ -96,27 +142,14 @@ public class EditCrop implements Serializable {
             for (CropDTO savedRecord : savedCropRecords) {
                 hId = savedRecord.getHarvestid();
                 harvestRecForCrop.setHarvestid(hId);
-                farmondto.setHarvestrecord(harvestRecForCrop);                
+                farmondto.setHarvestrecord(harvestRecForCrop);
                 farmondto = clientService.callHarvestRecService(farmondto);
                 linkedHarvestRecords.add(i, farmondto.getHarvestrecord());
-                i = i+1;
-                
-                currentCropHarvestIds.add(hId); // Save ID for the filter step below                
+                i = i + 1;    
             }
         }
-        if (unlinkedHarvestRecords != null && existingharvests != null) {
-            Set<String> existingIds = existingharvests.stream()
-                    .map(HarvestDTO::getHarvestid)
-                    .collect(Collectors.toSet());
-
-            // Remove the harvest if it is in use in the inventory or 
-            // currentCropHarvestIds.contains it
-            unlinkedHarvestRecords.removeIf(harvest
-                    -> existingIds.contains(harvest.getHarvestid())
-                    || currentCropHarvestIds.contains(harvest.getHarvestid())
-            );
-        }
         
+
         CropProductDTO cropprodrec = new CropProductDTO();
         cropprodrec.setCropId(selectedCrop);
         farmondto.setCropprodrec(cropprodrec);
@@ -137,9 +170,9 @@ public class EditCrop implements Serializable {
             entries = new ArrayList<>();
         }
         entries.add(new CropProductDTO());
-        return null;       
+        return null;
     }
-    
+
     // Ajax listener fired when an input value changes
     public void onInputChanged(int rowIndex) {
 
@@ -155,8 +188,51 @@ public class EditCrop implements Serializable {
             }
         }
     }
-    public String updateProducts(){
-        String redirectUrl = "/secured/crop/editcrop?faces-redirect=true&selectedCrop="+ selectedCrop;
+
+    public String unlinkHarvest() {
+        String redirectUrl = "/secured/crop/editcrop?faces-redirect=true&selectedCrop=" + selectedCrop;
+        FarmonDTO farmondto = new FarmonDTO();
+        FarmonClient clientService = new FarmonClient();
+        FacesMessage message = null;
+        FacesContext f = FacesContext.getCurrentInstance();
+        f.getExternalContext().getFlash().setKeepMessages(true);
+        CropProductDTO cropprodrec = new CropProductDTO();
+        cropprodrec.setCropId(selectedCrop);
+        farmondto.setCropprodrec(cropprodrec);
+        farmondto = clientService.callCropprodLstCropidService(farmondto);
+        List<CropProductDTO> cropproducts = farmondto.getCropprodlist();
+        if (cropproducts != null) {
+            InventoryDTO inventoryrec;
+            for (CropProductDTO product : cropproducts) {
+                inventoryrec = new InventoryDTO();
+                inventoryrec.setCropId(selectedCrop);
+                inventoryrec.setProductId(product.getProductId());
+                inventoryrec.setHarvestId(selectedLinkedHarvestId);
+
+                farmondto.setInventoryrec(inventoryrec);
+                farmondto = clientService.callSumForHarCropProdService(farmondto);
+                String qtyString = farmondto.getInventoryrec().getCurrentQty();
+
+                if (qtyString != null && !qtyString.trim().isEmpty()) {
+                    BigDecimal qty = new BigDecimal(qtyString.trim());
+                    if (qty.compareTo(BigDecimal.ZERO) > 0) {
+                        message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure.",
+                                "This harvest cannot be unlinked as there are inventory stocks in this harvest.");
+                        f.addMessage(null, message);
+                        return redirectUrl;
+                    }
+                }
+            }
+            redirectUrl = "/secured/crop/unlinkharvestcrop?faces-redirect=true&selectedCrop=" + selectedCrop
+                    + "&selectedHarvest=" + selectedLinkedHarvestId;
+            return redirectUrl;
+        }
+
+        return null;
+    }
+
+    public String updateProducts() {
+        String redirectUrl = "/secured/crop/editcrop?faces-redirect=true&selectedCrop=" + selectedCrop;
         FarmonDTO farmondto = new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
         int sqlFlag = 0;
@@ -170,13 +246,12 @@ public class EditCrop implements Serializable {
             return redirectUrl;
         }
 
-        if (entries == null || entries.isEmpty()) {
-            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
-                    "Enter at least one product and unit.");
-            f.addMessage(null, message);
-            return redirectUrl; // Stop execution and stay on the page
-        }
-        
+//        if (entries == null || entries.isEmpty()) {
+//            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+//                    "Enter at least one product and unit.");
+//            f.addMessage(null, message);
+//            return redirectUrl; // Stop execution and stay on the page
+//        }
         for (int i = 0; i < entries.size(); i++) {
             CropProductDTO entry = entries.get(i);
             boolean isProdFilled = entry.getProductName() != null && !entry.getProductName().trim().isEmpty();
@@ -195,13 +270,27 @@ public class EditCrop implements Serializable {
                 .filter(e -> (e.getProductName() != null && !e.getProductName().trim().isEmpty())
                 || (e.getUnit() != null && !e.getUnit().trim().isEmpty()))
                 .collect(Collectors.toList());
-        
-        if (validEntries.isEmpty()) {
+        // 1. Collect all database productIds from originalProductsList
+        Set<String> originalProductIds = (originalProductsList == null)
+                ? Collections.emptySet()
+                : originalProductsList.stream()
+                        .map(CropProductDTO::getProductId)
+                        .filter(id -> id != null && !id.isBlank())
+                        .collect(Collectors.toSet());
+
+// 2. Collect all existing productIds remaining in validEntries (ignores new rows where productId is null)
+        Set<String> validProductIds = validEntries.stream()
+                .map(CropProductDTO::getProductId)
+                .filter(id -> id != null && !id.isBlank())
+                .collect(Collectors.toSet());
+
+        if (!validProductIds.containsAll(originalProductIds)) {
             message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
-                    "Enter at least one product and unit.");
+                    "Existing product and unit cannot be deleted.");
             f.addMessage(null, message);
             return redirectUrl;
         }
+
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
         List<CropProductDTO> newEntries = new ArrayList<>();
         List<CropProductDTO> updatedEntries = new ArrayList<>();
@@ -284,7 +373,7 @@ public class EditCrop implements Serializable {
                 f.addMessage(null, message);
                 return redirectUrl;
             }
-            if (newEntries.size() == cropprodflag){ //if cropproduct is updated sucessfully
+            if (newEntries.size() == cropprodflag) { //if cropproduct is updated sucessfully
                 int invprodflag = 0;
                 for (int i = 0; i < newEntries.size(); i++) {
                     int invflag = 0;
@@ -351,7 +440,7 @@ public class EditCrop implements Serializable {
                 }
             }
         }
-        
+
         if (!updatedEntries.isEmpty()) {
             int cropprodaddres;
             int cropprodupdflag = 0;
@@ -366,7 +455,7 @@ public class EditCrop implements Serializable {
                 farmondto = clientService.callUpdCroprdCrpidPrdidService(farmondto);
                 cropprodaddres = farmondto.getResponses().getFarmon_EDIT_RES();
                 if (cropprodaddres == SUCCESS) {
-                    cropprodupdflag = cropprodupdflag+1;
+                    cropprodupdflag = cropprodupdflag + 1;
                 } else {
                     break;
                 }
@@ -382,7 +471,7 @@ public class EditCrop implements Serializable {
                 return redirectUrl;
             }
         }
-        
+
         if (!cropname.equals(existingCropname)) {
             CropDTO croprec = new CropDTO();
             croprec.setCropId(selectedCrop);
@@ -405,7 +494,8 @@ public class EditCrop implements Serializable {
 
         return redirectUrl;
     }
-    public String goToSaveCrop() {
+
+   /* public String goToSaveCrop() {
         String redirectUrl = "/secured/crop/maintaincrop?faces-redirect=true";
         FarmonDTO farmondto = new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
@@ -413,7 +503,7 @@ public class EditCrop implements Serializable {
         FacesMessage message = null;
         FacesContext f = FacesContext.getCurrentInstance();
         f.getExternalContext().getFlash().setKeepMessages(true);
-        
+
         Map<HarvestDTO, Integer> selectedHarvestsWithCounts = new LinkedHashMap<>();
         int harvestselectedcount = 0;
         boolean hasSelection = false;
@@ -436,9 +526,8 @@ public class EditCrop implements Serializable {
                     if (count <= 0) {
                         hasInvalidCount = true;
                         break;
-                    }
-                    else{
-                        harvestselectedcount = harvestselectedcount+1;
+                    } else {
+                        harvestselectedcount = harvestselectedcount + 1;
                         selectedHarvestsWithCounts.put(harvest, count);
                     }
 
@@ -453,7 +542,7 @@ public class EditCrop implements Serializable {
         }
 
         if (hasInvalidCount) {
-           message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Provide the count for the selected harvest.",
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Provide the count for the selected harvest.",
                     "Provide the count for the selected harvest.");
             f.addMessage("harvest", message);
             return redirectUrl;
@@ -501,7 +590,7 @@ public class EditCrop implements Serializable {
                 .filter(e -> (e.getProductName() != null && !e.getProductName().trim().isEmpty())
                 || (e.getUnit() != null && !e.getUnit().trim().isEmpty()))
                 .collect(Collectors.toList());
-        
+
         int cropflag = 0;
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
         CropDTO croprec = new CropDTO();
@@ -518,7 +607,7 @@ public class EditCrop implements Serializable {
             HarvestDTO selectedHarvest = entry.getKey();
             Integer finalCount = entry.getValue();
             farmondto = clientService.callMaxIdCropService(farmondto);
-            croprecid= Integer.parseInt(farmondto.getCroprec().getId());
+            croprecid = Integer.parseInt(farmondto.getCroprec().getId());
             if (croprecid == 0) {
                 croprecid = 1;
             } else {
@@ -531,13 +620,12 @@ public class EditCrop implements Serializable {
             croprec.setHarvestName(selectedHarvest.getHarvestName());
             croprec.setTotalStock(String.valueOf(finalCount));
 
-            
             croprec.setStartDate(sdf.format(sdate));
             farmondto.setCroprec(croprec);
             farmondto = clientService.callAddCropService(farmondto);
             int cropaddres = farmondto.getResponses().getFarmon_ADD_RES();
-            if (cropaddres == SUCCESS){
-                cropflag = cropflag+1;
+            if (cropaddres == SUCCESS) {
+                cropflag = cropflag + 1;
                 croprec = new CropDTO();
             } else {
                 break;
@@ -548,8 +636,8 @@ public class EditCrop implements Serializable {
         } else {
             message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
                     "Failure on adding crop");
-            f.addMessage(null, message);  
-            
+            f.addMessage(null, message);
+
             if (cropflag > 0) {
                 croprec.setCropId(String.valueOf(cropid));
                 farmondto.setCroprec(croprec);
@@ -602,7 +690,7 @@ public class EditCrop implements Serializable {
             message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure.",
                     "Failure on adding product");
             f.addMessage(null, message);
-            
+
             croprec.setCropId(String.valueOf(cropid));
             farmondto.setCroprec(croprec);
             farmondto = clientService.callDelCropCropidService(farmondto);
@@ -711,7 +799,7 @@ public class EditCrop implements Serializable {
             f.addMessage(null, message);
         }
         return redirectUrl;
-    }
+    } */
 
     public String getSelectedCrop() {
         return selectedCrop;
@@ -721,13 +809,6 @@ public class EditCrop implements Serializable {
         this.selectedCrop = selectedCrop;
     }
 
-    public List<HarvestDTO> getActiveHarvests() {
-        return activeHarvests;
-    }
-
-    public void setActiveHarvests(List<HarvestDTO> activeHarvests) {
-        this.activeHarvests = activeHarvests;
-    }
 
     public List<CropProductDTO> getEntries() {
         return entries;
@@ -776,7 +857,7 @@ public class EditCrop implements Serializable {
     public void setLinkedHarvestRecords(List<HarvestDTO> linkedHarvestRecords) {
         this.linkedHarvestRecords = linkedHarvestRecords;
     }
-    
+
     public List<HarvestDTO> getUnlinkedHarvestRecords() {
         return unlinkedHarvestRecords;
     }
@@ -824,7 +905,5 @@ public class EditCrop implements Serializable {
     public void setOriginalProductsList(List<CropProductDTO> originalProductsList) {
         this.originalProductsList = originalProductsList;
     }
-    
-    
 
 }

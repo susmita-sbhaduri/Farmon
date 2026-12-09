@@ -39,7 +39,8 @@ public class InvForHarCropProd implements Serializable {
      public String fillHarvestValues(){
         FarmonDTO farmondto= new FarmonDTO();
         FarmonClient clientService = new FarmonClient();
-        farmondto = clientService.callDistinctHarInvService(farmondto);
+//        farmondto = clientService.callDistinctHarInvService(farmondto);
+        farmondto = clientService.callActiveHarvestListService(farmondto);
         harvests = farmondto.getHarvestlist();
         
         
