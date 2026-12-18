@@ -30,6 +30,7 @@ public class UnlinkHarvestCrop implements Serializable {
 
     private String selectedCrop;
     private String selectedHarvest;
+    private String cropname;
     private HarvestDTO harvestForCrop;
     private CropDTO cropForCropId;
     private Date unlinkDt = new Date();
@@ -46,6 +47,7 @@ public class UnlinkHarvestCrop implements Serializable {
         farmondto.setCroprec(cropForCropId);
         farmondto = clientService.callCropHarRecFirstService(farmondto);
         cropForCropId = farmondto.getCroprec();
+        cropname = cropForCropId.getCropName();
         
         harvestForCrop = new HarvestDTO();
         harvestForCrop.setHarvestid(selectedHarvest);
@@ -67,7 +69,15 @@ public class UnlinkHarvestCrop implements Serializable {
         Date cropsdate = sdf.parse(cropForCropId.getStartDate());
         if (unlinkDt.before(cropsdate)) {
             message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
-                    "A Harvest cannot be unlinked before the link date with the crop.");
+                    "A Harvest cannot be unlinked and closed before the link date with the crop.");
+            f.addMessage(null, message);            
+            return "/secured/crop/unlinkharvestcrop?faces-redirect=true&selectedCrop=" + selectedCrop
+                    + "&selectedHarvest=" + selectedHarvest;
+        }
+        Date harvestStartDt = sdf.parse(harvestForCrop.getSowingDate());
+        if (unlinkDt.before(harvestStartDt)) {
+            message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+                    "A Harvest cannot be unlinked and closed before the link date with the crop.");
             f.addMessage(null, message);            
             return "/secured/crop/unlinkharvestcrop?faces-redirect=true&selectedCrop=" + selectedCrop
                     + "&selectedHarvest=" + selectedHarvest;
@@ -93,6 +103,26 @@ public class UnlinkHarvestCrop implements Serializable {
         if (cropaddres == SUCCESS) {
             message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Success",
                     "Harvest unlinked successfully");
+            f.addMessage(null, message);
+        } else {
+            if (cropaddres == DB_DUPLICATE) {
+                message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure",
+                        Integer.toString(DB_DUPLICATE));
+                f.addMessage(null, message);
+            }
+            if (cropaddres == DB_SEVERE) {
+                message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Failure",
+                        Integer.toString(DB_SEVERE));
+                f.addMessage(null, message);
+            }
+        }
+        harvestForCrop.setHarvestDate(sdf.format(unlinkDt));
+        farmondto.setHarvestrecord(harvestForCrop);
+        farmondto = clientService.callEditHarvRecService(farmondto);
+        int harvestCloseRes = farmondto.getResponses().getFarmon_EDIT_RES();
+        if (harvestCloseRes == SUCCESS) {
+            message = new FacesMessage(FacesMessage.SEVERITY_INFO, "Success",
+                    "Harvest closed successfully");
             f.addMessage(null, message);
         } else {
             if (cropaddres == DB_DUPLICATE) {
@@ -147,6 +177,14 @@ public class UnlinkHarvestCrop implements Serializable {
 
     public void setUnlinkDt(Date unlinkDt) {
         this.unlinkDt = unlinkDt;
+    }
+
+    public String getCropname() {
+        return cropname;
+    }
+
+    public void setCropname(String cropname) {
+        this.cropname = cropname;
     }
     
     

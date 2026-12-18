@@ -122,8 +122,8 @@ public class EditSales implements Serializable {
                     salesrec.setCurrentInventoryQty(qtyString);
                     salesrecords.add(salesrec);
                     existingAmounts.add(salesrec.getQuantitySold());
-                    existPriceperUnit.add(salesrec.getPriceperUnit());
-                    existUpdDate.add(salesrec.getSalesDate());
+//                    existPriceperUnit.add(salesrec.getPriceperUnit());
+//                    existUpdDate.add(salesrec.getSalesDate());
                 }
             }
         }
@@ -151,12 +151,12 @@ public class EditSales implements Serializable {
         int reccount = 0;
         String oldAmount;
 //        String oldPricePerUnit;
-        String oldUpdDate;
+//        String oldUpdDate;
         for (int i = 0; i < salesrecords.size(); i++) {
             SalesDTO salesrec = salesrecords.get(i);
             oldAmount = existingAmounts.get(i);
 //            oldPricePerUnit = existPriceperUnit.get(i);
-            oldUpdDate = existUpdDate.get(i);
+//            oldUpdDate = existUpdDate.get(i);
             if (salesrec.getQuantitySold() == null || salesrec.getQuantitySold().trim().isEmpty()) {
                 message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
                         "Quantity sold cannot be zero.");
@@ -202,35 +202,36 @@ public class EditSales implements Serializable {
                 return redirectUrl;
             }
             
-            CropDTO croprec = new CropDTO();
-            croprec.setCropId(salesrec.getCropId());
-            farmondto.setCroprec(croprec);
-            farmondto = clientService.callCropRecService(farmondto);
-            croprec = farmondto.getCroprec();
-            String cropadddate = croprec.getStartDate();
-            Date cropsdate = sdf.parse(cropadddate);
-            if (sdf.parse(salesrec.getSalesDate()).before(cropsdate)) {
-                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
-                        "Sales date cannot be before the corresponding crop add date.");
-                f.addMessage(null, message);
-                return redirectUrl;
-            }
+//            CropDTO croprec = new CropDTO();
+//            croprec.setCropId(salesrec.getCropId());
+//            croprec.setHarvestid(salesrec.getHarvestId());
+//            farmondto.setCroprec(croprec);
+//            farmondto = clientService.callCropHarRecFirstService(farmondto);
+//            croprec = farmondto.getCroprec();
+//            String cropadddate = croprec.getStartDate();
+//            Date cropsdate = sdf.parse(cropadddate);
+//            if (sdf.parse(salesrec.getSalesDate()).before(cropsdate)) {
+//                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+//                        "Sales date cannot be before the corresponding crop add date for this harvest.");
+//                f.addMessage(null, message);
+//                return redirectUrl;
+//            }
             
-            InvDetails invdetailsrec = new InvDetails();
-            invdetailsrec.setCropId(salesrec.getCropId());
-            invdetailsrec.setHarvestId(salesrec.getHarvestId());
-            invdetailsrec.setProductId(salesrec.getProdId());
-            farmondto.setInvdetailsrec(invdetailsrec);
-            farmondto = clientService.callFirstInvForCropService(farmondto);
-            invdetailsrec = farmondto.getInvdetailsrec();
-            String firstinvdtstr = invdetailsrec.getLastupdatedate();
-            Date firstinvdt = sdf.parse(firstinvdtstr);
-            if (sdf.parse(salesrec.getSalesDate()).before(firstinvdt)) {
-                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
-                        "Sales date cannot be before the corresponding stock add date.");
-                f.addMessage(null, message);
-                return redirectUrl;
-            }
+//            InvDetails invdetailsrec = new InvDetails();
+//            invdetailsrec.setCropId(salesrec.getCropId());
+//            invdetailsrec.setHarvestId(salesrec.getHarvestId());
+//            invdetailsrec.setProductId(salesrec.getProdId());
+//            farmondto.setInvdetailsrec(invdetailsrec);
+//            farmondto = clientService.callFirstInvForCropService(farmondto);
+//            invdetailsrec = farmondto.getInvdetailsrec();
+//            String firstinvdtstr = invdetailsrec.getLastupdatedate();
+//            Date firstinvdt = sdf.parse(firstinvdtstr);
+//            if (sdf.parse(salesrec.getSalesDate()).before(firstinvdt)) {
+//                message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
+//                        "Sales date cannot be before the corresponding stock add date.");
+//                f.addMessage(null, message);
+//                return redirectUrl;
+//            }
 
             InventoryDTO invstockrec = new InventoryDTO();
             invstockrec.setCropId(salesrec.getCropId());
@@ -242,23 +243,25 @@ public class EditSales implements Serializable {
             invstockrec = farmondto.getInventoryrec();
             BigDecimal stockInput = new BigDecimal(salesrec.getQuantitySold());
             BigDecimal stockBeforeSdt = new BigDecimal(invstockrec.getCurrentQty());
-            if (stockInput.compareTo(stockBeforeSdt) > 0) {
+            BigDecimal oldQtyEdit = new BigDecimal(oldAmount.trim());
+            BigDecimal totalOldQtyedit = oldQtyEdit.add(stockBeforeSdt);
+            if (stockInput.compareTo(totalOldQtyedit) > 0) {
+
                 message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
                         "Quantity sold cannot be more than the current inventory "
-                        + "quantity as of input sales date.");
+                        + "as of given sales date "+salesrec.getSalesDate()+". It should be < "+ 
+                                totalOldQtyedit.toPlainString());
                 f.addMessage(null, message);
                 return redirectUrl;
             }
-
             
-            
-            invrec.setLastupdatedate(oldUpdDate);
+            invrec.setLastupdatedate(salesrec.getSalesDate());
             farmondto.setInventoryrec(invrec);
             farmondto = clientService.callLastInvForSalesService(farmondto);
             invrec = farmondto.getInventoryrec();
             float invcurrqty = Float.parseFloat(salesrec.getQuantitySold()) * (-1);
             invrec.setCurrentQty(String.format("%.2f", invcurrqty));
-            invrec.setLastupdatedate(salesrec.getSalesDate());
+//            invrec.setLastupdatedate(salesrec.getSalesDate());
             farmondto.setInventoryrec(invrec);
             farmondto = clientService.callEditInvService(farmondto);
             inveditres = farmondto.getResponses().getFarmon_EDIT_RES();
@@ -369,13 +372,13 @@ public class EditSales implements Serializable {
         this.existingAmounts = existingAmounts;
     }
 
-    public List<String> getExistPriceperUnit() {
-        return existPriceperUnit;
-    }
-
-    public void setExistPriceperUnit(List<String> existPriceperUnit) {
-        this.existPriceperUnit = existPriceperUnit;
-    }
+//    public List<String> getExistPriceperUnit() {
+//        return existPriceperUnit;
+//    }
+//
+//    public void setExistPriceperUnit(List<String> existPriceperUnit) {
+//        this.existPriceperUnit = existPriceperUnit;
+//    }
 
     public List<BuyerDTO> getBuyerlist() {
         return buyerlist;
@@ -385,12 +388,12 @@ public class EditSales implements Serializable {
         this.buyerlist = buyerlist;
     }
 
-    public List<String> getExistUpdDate() {
-        return existUpdDate;
-    }
-
-    public void setExistUpdDate(List<String> existUpdDate) {
-        this.existUpdDate = existUpdDate;
-    }
+//    public List<String> getExistUpdDate() {
+//        return existUpdDate;
+//    }
+//
+//    public void setExistUpdDate(List<String> existUpdDate) {
+//        this.existUpdDate = existUpdDate;
+//    }
     
 }

@@ -222,14 +222,15 @@ public class AddSales implements Serializable {
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
         CropDTO croprec = new CropDTO();
         croprec.setCropId(selectedCrop);
+        croprec.setHarvestid(selectedHarvest);
         farmondto.setCroprec(croprec);
-        farmondto = clientService.callCropRecService(farmondto);
+        farmondto = clientService.callCropHarRecFirstService(farmondto);
         croprec = farmondto.getCroprec();
         String cropadddate = croprec.getStartDate();
         Date cropsdate = sdf.parse(cropadddate);
         if (sdate.before(cropsdate)) {
             message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
-                    "Sales date cannot be before the corresponding crop add date.");
+                    "Sales date cannot be before the corresponding crop add date for the harvest.");
             f.addMessage(null, message);
             return redirectUrl;
         }
@@ -248,7 +249,7 @@ public class AddSales implements Serializable {
             f.addMessage(null, message);
             return redirectUrl;
         }        
-        
+        //may be redundant.. not tested.
         InventoryDTO invstockrec = new InventoryDTO();
         invstockrec.setCropId(selectedCrop);
         invstockrec.setHarvestId(selectedHarvest);
@@ -262,7 +263,7 @@ public class AddSales implements Serializable {
         if (stockInput.compareTo(stockBeforeSdt) > 0) {
             message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
                     "Quantity sold cannot be more than the current inventory "
-                            + "quantity as of input sales date.");
+                            + "as of given sales date "+sdf.format(sdate)+". It should be <"+ stockBeforeSdt.toPlainString());
             f.addMessage(null, message);
             return redirectUrl;
         }

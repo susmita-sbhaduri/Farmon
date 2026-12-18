@@ -19,13 +19,13 @@
         <div class="card">
             <h:form id="cropeditform" style="text-align: left">
 
-                <!-- Side-by-side flex wrapper for the two separate harvest panelGroups -->
+                <!-- 3-column flex wrapper for Link, Unlink, and Update Count -->
                 <div style="display:flex; flex-wrap:wrap; gap:1.5rem; align-items:flex-start; width:100%;">
 
                     <!-- PANEL GROUP 1: Link Harvest -->
                     <h:panelGroup id="linkSection"
                                   layout="block"
-                                  style="flex:1 1 400px; display:flex; align-items:center; gap:1rem;">
+                                  style="flex:1 1 280px; display:flex; flex-direction:column; gap:0.75rem;">
                         <p:panel header="Available Harvests" style="flex:1;">
                             <p:selectOneRadio id="availableHarvestRadio"
                                               value="#{editCrop.selectedAvailableHarvestId}"
@@ -51,7 +51,7 @@
                     <!-- PANEL GROUP 2: Unlink Harvest -->
                     <h:panelGroup id="unlinkSection"
                                   layout="block"
-                                  style="flex:1 1 400px; display:flex; align-items:center; gap:1rem;">
+                                  style="flex:1 1 280px; display:flex; flex-direction:column; gap:0.75rem;">
                         <p:panel header="Linked Harvests" style="flex:1;">
                             <p:selectOneRadio id="linkedHarvestRadio"
                                               value="#{editCrop.selectedLinkedHarvestId}"
@@ -73,6 +73,33 @@
                                          action="#{editCrop.unlinkHarvest()}"
                                          process="unlinkSection"
                                          update="linkSection unlinkSection :growl" />
+                    </h:panelGroup>
+
+                    <!-- PANEL GROUP 3: Update Count (Copy of Linked Harvests) -->
+                    <h:panelGroup id="updateCountSection"
+                                  layout="block"
+                                  style="flex:1 1 280px; display:flex; flex-direction:column; gap:0.75rem;">
+                        <p:panel header="Update Harvest Count">
+                            <p:selectOneRadio id="updateCountHarvestRadio"
+                                              value="#{editCrop.selectedCountHarvestId}"
+                                              layout="pageDirection"
+                                              rendered="#{not empty editCrop.linkedHarvestRecords}">
+                                <f:selectItems value="#{editCrop.linkedHarvestRecords}"
+                                               var="countHar"
+                                               itemLabel="#{countHar.siteName}-#{countHar.harvestName}"
+                                               itemValue="#{countHar.harvestid}" />
+                            </p:selectOneRadio>
+                            <h:outputText value="No harvests linked yet."
+                                          rendered="#{empty editCrop.linkedHarvestRecords}" />
+                        </p:panel>
+
+                        <p:commandButton value="Update Count"
+                                         icon="pi pi-pencil"
+                                         styleClass="ui-button-secondary"
+                                         style="align-self:flex-start; white-space:nowrap;"
+                                         action="#{editCrop.updateCount()}"
+                                         process="updateCountSection"
+                                         update="updateCountSection :growl" />
                     </h:panelGroup>
 
                 </div>

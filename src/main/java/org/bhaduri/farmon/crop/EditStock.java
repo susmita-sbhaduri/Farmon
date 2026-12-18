@@ -63,7 +63,7 @@ public class EditStock implements Serializable {
         farmondto.setInventoryrec(invrec);
         farmondto = clientService.callLastInvHarForCropService(farmondto);
         harvestForCrop = farmondto.getHarvestrecord();
-        
+        //** Redundant check may be
         //check if the harvest has the crops closed
         croprec = new CropDTO();
         croprec.setCropId(selectedCrop);
@@ -133,8 +133,9 @@ public class EditStock implements Serializable {
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
         CropDTO croprec = new CropDTO();
         croprec.setCropId(selectedCrop);
+        croprec.setHarvestid(harvestForCrop.getHarvestid());
         farmondto.setCroprec(croprec);
-        farmondto = clientService.callCropRecService(farmondto);
+        farmondto = clientService.callCropHarRecFirstService(farmondto);
         croprec = farmondto.getCroprec();
         String cropadddate = croprec.getStartDate();
         Date cropsdate = sdf.parse(cropadddate);
@@ -163,7 +164,7 @@ public class EditStock implements Serializable {
             
             if (sdf.parse(inventory.getLastupdatedate()).before(cropsdate)) {
                 message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
-                        "Stock taking date cannot be before the corresponding crop add date.");
+                        "Stock taking date cannot be before the corresponding crop add date for the harvest.");
                 f.addMessage(null, message);
                 return redirectUrl;
             }

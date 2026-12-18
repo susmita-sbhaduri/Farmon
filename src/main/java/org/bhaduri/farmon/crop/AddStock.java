@@ -184,14 +184,15 @@ public class AddStock implements Serializable {
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
         CropDTO croprec = new CropDTO();
         croprec.setCropId(selectedCrop);
+        croprec.setHarvestid(selectedHarvest);
         farmondto.setCroprec(croprec);
-        farmondto = clientService.callCropRecService(farmondto);
+        farmondto = clientService.callCropHarRecFirstService(farmondto);
         croprec = farmondto.getCroprec();
         String cropadddate = croprec.getStartDate();
         Date cropsdate = sdf.parse(cropadddate);
         if (sdate.before(cropsdate)) {
             message = new FacesMessage(FacesMessage.SEVERITY_ERROR, "Failure",
-                    "Stock taking date cannot be before the corresponding crop add date.");
+                    "Stock taking date cannot be before the corresponding crop add date for the selected harvest.");
             f.addMessage(null, message);
             return redirectUrl;
         }

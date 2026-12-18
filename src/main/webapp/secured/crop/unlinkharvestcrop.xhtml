@@ -8,7 +8,7 @@
                 xmlns:h="jakarta.faces.html">
 
     <ui:define name="content">
-        <h4>Unlink Harvest from the Crop.</h4>
+        <h4>Unlink Harvest from the Crop: #{unlinkHarvestCrop.cropname}</h4>
         <p:growl id="growl" showDetail="true" life="5000" sticky="false" />
         <f:metadata>
             <f:viewParam name="selectedCrop" value="#{unlinkHarvestCrop.selectedCrop}"></f:viewParam>
@@ -45,15 +45,22 @@
                     <div class="ui-g-12 ui-md-6 ui-lg-6">
                         <p:commandButton styleClass="blue-button" 
                                          icon="fa fa-edit" 
-                                         value="Unlink"
+                                         value="Unlink and Close Harvest"
                                          action="#{unlinkHarvestCrop.unlinkHarvest()}"
                                          update="@form :growl">
+                            <p:confirm header="Confirmation"
+                                               message="Are you sure that harvest will be unlinked and then closed?"
+                                               icon="pi pi-exclamation-triangle" />
                         </p:commandButton>
                     </div>
                     <div class="ui-g-12 ui-md-6 ui-lg-6">
-                        <p:button icon="pi pi-times" value="Cancel" outcome="/secured/taskplan/openschedule" />
+                        <p:button icon="pi pi-times" value="Cancel" outcome="/secured/crop/maintaincrop" />
                     </div>
-                </div>    
+                </div>
+                <p:confirmDialog global="true" showEffect="fade" hideEffect="fade" responsive="true" width="350">
+                    <p:commandButton value="No" type="button" styleClass="ui-confirmdialog-no ui-button-flat" icon="pi pi-times"/>
+                    <p:commandButton value="Yes" type="button" styleClass="ui-confirmdialog-yes" icon="pi pi-check"/>
+                </p:confirmDialog>
             </h:form>
         </div>
     </ui:define>    

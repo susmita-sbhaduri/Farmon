@@ -60,7 +60,9 @@ public class MaintainCrop implements Serializable {
                     .filter(id -> id != null && !id.isBlank())
                     .distinct()
                     .count();
-
+//If none of the crop table record for a particular cropid have linked harvest with 
+//totalstock > 0, that means currently there is no linked harvest hence sizeNonZ = sizeZ and
+//addable will be = false and stock cannot be added.
             addable = (sizeNonZ > sizeZ);
             
             cropAddable.put(crop.getCropId(), addable);
